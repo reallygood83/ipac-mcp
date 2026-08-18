@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "richgo-finance": {
+      "command": "npx",
+      "args": ["-y", "github:reallygood83/rfmcp"],
+      "env": {
+        "RICHGO_COOKIE_FILE": "/absolute/path/to/your/bulliza-cookies.json"
+      }
+    }
+  }
+}

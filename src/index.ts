@@ -5,8 +5,14 @@ import { z } from "zod";
 import {
   annotateMarketTickerFreshness,
   buildPortfolio,
+  getCurationCompat,
+  getFlowRankings,
+  getHealth,
+  getMomentumRankings,
   getStockDetail,
   getConsensusPicks,
+  getYieldPremiumRankings,
+  MCP_VERSION,
   portfolioToMarkdown,
   publicApi,
   resolveTicker,
@@ -20,7 +26,7 @@ import {
 
 const server = new McpServer({
   name: "richgo-finance-mcp",
-  version: "1.0.0",
+  version: MCP_VERSION,
 });
 
 function jsonText(value: unknown) {
@@ -37,7 +43,7 @@ function jsonText(value: unknown) {
 function withNotice(payload: unknown) {
   return {
     notice:
-      "Information from Richgo Finance is for reference only and is not investment advice.",
+      "Information from Bulliza (formerly Richgo Finance) is for reference only and is not investment advice.",
     payload,
   };
 }
@@ -46,8 +52,8 @@ server.registerResource(
   "service_catalog",
   "richgo://service-catalog",
   {
-    title: "Richgo Finance MCP Service Catalog",
-    description: "Public Richgo Finance services exposed by this MCP server.",
+    title: "Bulliza MCP Service Catalog",
+    description: "Public Bulliza (formerly Richgo Finance) services exposed by this MCP server.",
     mimeType: "application/json",
   },
   async (uri) => ({
@@ -87,11 +93,22 @@ server.registerResource(
 server.registerTool(
   "richgo_service_catalog",
   {
-    title: "List Richgo MCP services",
-    description: "Show all Richgo Finance services currently exposed by this MCP server.",
+    title: "List Bulliza MCP services",
+    description: "Show all Bulliza (formerly Richgo Finance) services currently exposed by this MCP server.",
     inputSchema: z.object({}),
   },
   async () => jsonText(serviceCatalog),
+);
+
+server.registerTool(
+  "richgo_health",
+  {
+    title: "Check Bulliza MCP version and API health",
+    description:
+      "Use when the user asks if this MCP is up to date, after the finance.richgo.ai → bulliza.com move, or when tools fail. Returns version, current base URL, and live API probes. Existing installs should run `npm run update` then restart the MCP client.",
+    inputSchema: z.object({}),
+  },
+  async () => jsonText(withNotice(await getHealth())),
 );
 
 server.registerTool(
@@ -191,48 +208,84 @@ server.registerTool(
 );
 
 server.registerTool(
+  "richgo_get_rankings",
+  {
+    title: "Get Bulliza stock rankings",
+    description:
+      "Fetch the new Bulliza 주식 랭킹. Use view=momentum for price/mcap/volume ranks, yield_premium for PER/PBR vs KR10Y, or flow for foreign/institution/individual net-buy ranks. Replaces the retired AI ranking tab.",
+    inputSchema: z.object({
+      view: z.enum(["momentum", "yield_premium", "flow"]).default("momentum"),
+      metric: z.string().default("price").describe("momentum: price|mcap|volume|marketcap. yield_premium: per|pbr."),
+      period: z.string().default("1y").describe("momentum: 1m|3m|6m|1y. flow: 1d|1w|1m|3m|6m|1y."),
+      countries: z.string().default("KR"),
+      markets: z.string().default("KOSPI,KOSDAQ"),
+      tiers: z.string().optional(),
+      top: z.number().int().min(1).max(200).default(50),
+      excludeEtf: z.boolean().default(true),
+      investors: z.string().default("foreign").describe("flow view only, e.g. foreign, institution, individual."),
+      direction: z.enum(["buy", "sell"]).default("buy"),
+    }),
+  },
+  async ({ view, metric, period, countries, markets, tiers, top, excludeEtf, investors, direction }) => {
+    if (view === "flow") {
+      return jsonText(withNotice(await getFlowRankings({ period, investors, direction, market: "ALL", top })));
+    }
+    if (view === "yield_premium") {
+      return jsonText(withNotice(await getYieldPremiumRankings({ metric, markets, tiers, top })));
+    }
+    return jsonText(withNotice(await getMomentumRankings({ metric, period, countries, markets, tiers, top, excludeEtf })));
+  },
+);
+
+server.registerTool(
   "richgo_get_ai_rankings",
   {
-    title: "Get Richgo AI rankings",
-    description: "Fetch Richgo AI ranking tab with country, market, sort, top, and tier filters.",
+    title: "Get Bulliza rankings (compat)",
+    description:
+      "Compatibility wrapper for the retired /api/rankings/ai tab. Now returns Bulliza KR momentum rankings. Prefer richgo_get_rankings.",
     inputSchema: z.object({
       country: z.enum(["KR", "US", "all"]).default("KR"),
       market: z.string().default("all").describe("Market filter, e.g. all, kospi, kosdaq, us."),
-      sort: z.string().default("total").describe("Sort key accepted by Richgo, e.g. total or health."),
+      sort: z.string().default("total").describe("Ignored. Kept so old clients still validate."),
       top: z.number().int().min(1).max(500).default(100),
-      tiers: z.array(z.string()).default([]).describe("Optional tier labels joined for Richgo's tiers parameter."),
+      tiers: z.array(z.string()).default([]),
     }),
   },
-  async ({ country, market, sort, top, tiers }) =>
+  async ({ country, market, top, tiers }) =>
     jsonText(
-      withNotice(
-        await richgoGet("/api/rankings/ai", {
-          country,
-          market,
-          sort,
-          top,
+      withNotice({
+        replacedEndpoint: "/api/rankings/ai",
+        note: "Bulliza retired the AI ranking tab. This wrapper now returns KR/US momentum rankings from /api/rankings/momentum.",
+        sortIgnored: true,
+        payload: await getMomentumRankings({
+          metric: "price",
+          period: "1y",
+          countries: country === "all" ? "KR,US" : country,
+          markets: market === "kosdaq" ? "KOSDAQ" : market === "kospi" ? "KOSPI" : country === "US" ? "NASDAQ,NYSE" : "KOSPI,KOSDAQ",
           tiers: tiers.length > 0 ? tiers.join(",") : undefined,
+          top,
+          excludeEtf: true,
         }),
-      ),
+      }),
     ),
 );
 
 server.registerTool(
   "richgo_get_curation",
   {
-    title: "Get Richgo curation",
+    title: "Get closest public Bulliza screen",
     description:
-      "Fetch a Richgo curated screener bucket such as compound_quality, income_safe, chart_breakout, health_quality, industrial_growth, it_stability, or consumer_margin.",
+      "The old /api/screener/curation/{key} endpoint is gone and 투자 종목 발굴 is now PRO. This maps the old keys onto public undervalued/breakout screens.",
     inputSchema: z.object({
       key: z
         .string()
         .default("compound_quality")
-        .describe("Curation key from the Richgo screener UI."),
+        .describe("Legacy curation key: compound_quality, income_safe, chart_breakout, health_quality, industrial_growth, it_stability, consumer_margin."),
     }),
   },
   async ({ key }) => {
     if (!/^[A-Za-z0-9_-]+$/.test(key)) throw new Error("Invalid curation key.");
-    return jsonText(withNotice(await richgoGet(`/api/screener/curation/${key}`)));
+    return jsonText(withNotice(await getCurationCompat(key)));
   },
 );
 
@@ -447,7 +500,7 @@ server.registerTool(
     description:
       "Constrained GET wrapper for public /api/... Richgo endpoints. This is useful while mapping newly discovered site services.",
     inputSchema: z.object({
-      path: z.string().min(1).describe("A /api/... path on finance.richgo.ai."),
+      path: z.string().min(1).describe("A /api/... path on bulliza.com."),
       params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
     }),
   },

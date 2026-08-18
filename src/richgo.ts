@@ -1,9 +1,20 @@
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const BASE_URL = process.env.RICHGO_BASE_URL ?? "https://finance.richgo.ai";
+export const MCP_VERSION = "1.1.0";
+export const SITE_URL = "https://bulliza.com";
+const LEGACY_BASE_URL = "https://finance.richgo.ai";
+const ALIAS_SITE_URL = "https://bulliza.richgo.ai";
+const BASE_URL = process.env.RICHGO_BASE_URL ?? SITE_URL;
 const DEFAULT_TIMEOUT_MS = Number(process.env.RICHGO_TIMEOUT_MS ?? 15000);
 const DEFAULT_OBSIDIAN_SUBDIR = "Richgo";
+const ALLOWED_ORIGINS = new Set([
+  SITE_URL,
+  ALIAS_SITE_URL,
+  LEGACY_BASE_URL,
+  new URL(BASE_URL).origin,
+]);
 
 export type JsonValue =
   | null
@@ -98,9 +109,14 @@ export type PortfolioResult = RichgoResponse & {
 };
 
 export const serviceCatalog = {
+  version: MCP_VERSION,
   baseUrl: BASE_URL,
+  site: SITE_URL,
+  migratedFrom: LEGACY_BASE_URL,
+  update:
+    "Already installed? In the clone run `npm run update`, then restart the MCP client. Cursor config can also use npx github:reallygood83/rfmcp so a restart picks up the latest commit.",
   disclaimer:
-    "Richgo Finance data is informational only and is not investment advice. Final investment decisions and responsibility belong to the user.",
+    "Bulliza (formerly Richgo Finance) data is informational only and is not investment advice. Final investment decisions and responsibility belong to the user.",
   publicServices: [
     {
       service: "stock_search",
@@ -133,17 +149,24 @@ export const serviceCatalog = {
       notes: "Modes: total, ttm, gap, composite, analyst, risky.",
     },
     {
-      service: "ai_rankings",
-      endpoint: "/api/rankings/ai",
+      service: "rankings",
+      endpoint: "/api/rankings/momentum + /api/rankings/yield-premium + /api/flow/ranking",
+      tool: "richgo_get_rankings",
+      notes:
+        "Bulliza 주식 랭킹. Views: momentum (price/mcap/volume), yield_premium (PER/PBR vs KR10Y), flow (foreign/institution/individual net buy). Replaces the retired /api/rankings/ai endpoint.",
+    },
+    {
+      service: "ai_rankings_compat",
+      endpoint: "/api/rankings/momentum",
       tool: "richgo_get_ai_rankings",
-      notes: "AI ranking tab. Supports country, market, sort, top, and tiers.",
+      notes: "Compatibility wrapper. The old AI ranking tab is gone; this now returns KR momentum rankings.",
     },
     {
       service: "curation",
-      endpoint: "/api/screener/curation/{key}",
+      endpoint: "/api/undervalued or /api/breakout",
       tool: "richgo_get_curation",
       notes:
-        "Curation keys include compound_quality, income_safe, chart_breakout, health_quality, industrial_growth, it_stability, consumer_margin.",
+        "The old /api/screener/curation/{key} endpoint is gone. 투자 종목 발굴 is now a PRO page. This tool maps the old keys onto public undervalued/breakout screens.",
     },
     {
       service: "breakout",
@@ -228,13 +251,13 @@ export const serviceCatalog = {
     },
     {
       service: "consensus_picks",
-      endpoint: "/api/scores + /api/undervalued + /api/rankings/ai",
+      endpoint: "/api/scores + /api/undervalued + /api/rankings/momentum + /api/flow/ranking",
       tool: "richgo_get_consensus_picks",
       notes: "Synthesizes repeated Richgo signals into a single ranked list with plain-Korean reasons and risks.",
     },
     {
       service: "portfolio_builder",
-      endpoint: "/api/scores + /api/undervalued + /api/rankings/ai",
+      endpoint: "/api/scores + /api/undervalued + /api/rankings/momentum + /api/flow/ranking",
       tool: "richgo_build_portfolio",
       notes: "Builds an integer-share portfolio for a user budget, risk profile, and position constraints.",
     },
@@ -247,9 +270,9 @@ export const serviceCatalog = {
     },
   ],
   optionalAuth: {
-    env: "RICHGO_COOKIE",
+    env: ["RICHGO_COOKIE", "RICHGO_COOKIE_FILE"],
     notes:
-      "If the user has legitimate access to login-only features, set RICHGO_COOKIE to their own Cookie header. This server does not bypass authentication.",
+      "For your own logged-in Bulliza session, set RICHGO_COOKIE to a Cookie header or RICHGO_COOKIE_FILE to an Aside-style JSON export. Do not commit cookie files. This server does not bypass authentication.",
   },
 };
 
@@ -281,7 +304,9 @@ function cleanApiPath(path: string) {
   if (!trimmed) throw new Error("API path is required.");
   if (/^https?:\/\//i.test(trimmed)) {
     const url = new URL(trimmed);
-    if (url.origin !== BASE_URL) throw new Error("Only finance.richgo.ai URLs are allowed.");
+    if (!ALLOWED_ORIGINS.has(url.origin)) {
+      throw new Error("Only bulliza.com, bulliza.richgo.ai, and finance.richgo.ai URLs are allowed.");
+    }
     return `${url.pathname}${url.search}`;
   }
   const withoutLeading = trimmed.replace(/^\/+/, "");
@@ -294,6 +319,84 @@ function cleanApiPath(path: string) {
   return `/${withoutLeading}`;
 }
 
+function extractRoleHint(json: Record<string, unknown>): string | undefined {
+  const localStorage = json.localStorage;
+  if (!localStorage || typeof localStorage !== "object") return undefined;
+  for (const [key, value] of Object.entries(localStorage as Record<string, unknown>)) {
+    if (key.startsWith("rf_role:") && typeof value === "string") return value;
+  }
+  return undefined;
+}
+
+function parseCookieSource(raw: string): { header?: string; names: string[]; roleHint?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { names: [] };
+  if (!trimmed.startsWith("{")) {
+    return {
+      header: trimmed,
+      names: trimmed.split(";").map((part) => part.split("=")[0]?.trim()).filter(Boolean),
+    };
+  }
+
+  const json = JSON.parse(trimmed) as Record<string, unknown>;
+  const roleHint = extractRoleHint(json);
+  if (typeof json.cookieHeader === "string" && json.cookieHeader.trim()) {
+    const names = Array.isArray(json.cookies)
+      ? (json.cookies as Array<{ name?: string }>).map((cookie) => cookie.name).filter((name): name is string => Boolean(name))
+      : json.cookieHeader.split(";").map((part) => part.split("=")[0]?.trim()).filter(Boolean);
+    return { header: json.cookieHeader.trim(), names, roleHint };
+  }
+  if (Array.isArray(json.cookies)) {
+    const cookies = json.cookies as Array<{ name?: string; value?: string }>;
+    const header = cookies
+      .filter((cookie) => cookie.name && cookie.value)
+      .map((cookie) => `${cookie.name}=${cookie.value}`)
+      .join("; ");
+    return {
+      header: header || undefined,
+      names: cookies.map((cookie) => cookie.name).filter((name): name is string => Boolean(name)),
+      roleHint,
+    };
+  }
+  return { names: [], roleHint };
+}
+
+function loadCookieHeader(): string | undefined {
+  const direct = process.env.RICHGO_COOKIE?.trim();
+  if (direct) return direct;
+  const file = process.env.RICHGO_COOKIE_FILE?.trim();
+  if (!file) return undefined;
+  return parseCookieSource(readFileSync(file, "utf8")).header;
+}
+
+export function getAuthStatus() {
+  const fromEnv = Boolean(process.env.RICHGO_COOKIE?.trim());
+  const file = process.env.RICHGO_COOKIE_FILE?.trim();
+  if (fromEnv) {
+    return { configured: true, source: "RICHGO_COOKIE" as const };
+  }
+  if (!file) {
+    return { configured: false, source: "none" as const };
+  }
+  try {
+    const parsed = parseCookieSource(readFileSync(file, "utf8"));
+    return {
+      configured: Boolean(parsed.header),
+      source: "RICHGO_COOKIE_FILE" as const,
+      cookieFile: file,
+      cookieNames: parsed.names,
+      roleHint: parsed.roleHint,
+    };
+  } catch (error) {
+    return {
+      configured: false,
+      source: "RICHGO_COOKIE_FILE" as const,
+      cookieFile: file,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 export async function richgoGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<RichgoResponse> {
   const url = toUrl(path, params);
   const controller = new AbortController();
@@ -301,10 +404,11 @@ export async function richgoGet(path: string, params?: Record<string, string | n
   try {
     const headers: Record<string, string> = {
       accept: "application/json, text/plain, */*",
-      "user-agent": "richgo-finance-mcp/1.0",
+      "user-agent": `richgo-finance-mcp/${MCP_VERSION}`,
     };
-    if (process.env.RICHGO_COOKIE) {
-      headers.cookie = process.env.RICHGO_COOKIE;
+    const cookie = loadCookieHeader();
+    if (cookie) {
+      headers.cookie = cookie;
     }
 
     const response = await fetch(url, { headers, signal: controller.signal });
@@ -445,9 +549,23 @@ export async function resolveTicker(query: string): Promise<{ ticker: string; ca
     ? ((search.data as { data: StockSearchResult[] }).data)
     : [];
   if (candidates.length === 0) {
-    throw new Error(`No Richgo stock search result for "${query}". Try a six-digit ticker code.`);
+    throw new Error(`No Bulliza stock search result for "${query}". Try a six-digit ticker code.`);
   }
-  return { ticker: candidates[0].code, candidates, source: "richgo_search" };
+  const picked = pickSearchCandidate(normalized, candidates);
+  return { ticker: picked.code, candidates, source: picked.source };
+}
+
+function pickSearchCandidate(query: string, candidates: StockSearchResult[]): StockSearchResult & { source: string } {
+  const compact = query.replace(/\s+/g, "");
+  const exact = candidates.find((row) => row.name === query || row.name.replace(/\s+/g, "") === compact);
+  if (exact) return { ...exact, source: "exact_name" };
+
+  const sixDigitMain = candidates.find(
+    (row) => /^\d{6}$/.test(row.code) && (row.name === query || row.name.startsWith(query)) && !/[우]$/.test(row.name),
+  );
+  if (sixDigitMain) return { ...sixDigitMain, source: "six_digit_main" };
+
+  return { ...candidates[0], source: "richgo_search" };
 }
 
 export async function getStockDetail(ticker: string): Promise<RichgoResponse> {
@@ -559,6 +677,167 @@ function sortConsensus(a: ConsensusPick, b: ConsensusPick) {
   return (b.ai?.totalScore ?? 0) - (a.ai?.totalScore ?? 0);
 }
 
+async function softGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<RichgoResponse> {
+  try {
+    return await richgoGet(path, params);
+  } catch (error) {
+    return {
+      url: `${BASE_URL}${path}`,
+      fetchedAt: new Date().toISOString(),
+      data: { error: error instanceof Error ? error.message : String(error), data: [] },
+    };
+  }
+}
+
+function rankingCountries(market: "all" | "kospi" | "kosdaq" | "us") {
+  return market === "us" ? "US" : "KR";
+}
+
+function rankingMarkets(market: "all" | "kospi" | "kosdaq" | "us") {
+  if (market === "kospi") return "KOSPI";
+  if (market === "kosdaq") return "KOSDAQ";
+  if (market === "us") return "NASDAQ,NYSE";
+  return "KOSPI,KOSDAQ";
+}
+
+export async function getMomentumRankings({
+  metric = "price",
+  period = "1y",
+  countries = "KR",
+  markets = "KOSPI,KOSDAQ",
+  tiers,
+  top = 50,
+  excludeEtf = true,
+}: {
+  metric?: string;
+  period?: string;
+  countries?: string;
+  markets?: string;
+  tiers?: string;
+  top?: number;
+  excludeEtf?: boolean;
+} = {}) {
+  return richgoGet("/api/rankings/momentum", {
+    metric,
+    period,
+    countries,
+    markets,
+    tiers,
+    top,
+    excludeEtf: excludeEtf ? "1" : undefined,
+  });
+}
+
+export async function getYieldPremiumRankings({
+  metric = "per",
+  yieldKey = "KR10Y",
+  markets = "KOSPI,KOSDAQ",
+  tiers,
+  top = 50,
+}: {
+  metric?: string;
+  yieldKey?: string;
+  markets?: string;
+  tiers?: string;
+  top?: number;
+} = {}) {
+  return richgoGet("/api/rankings/yield-premium", {
+    metric,
+    yield: yieldKey,
+    markets,
+    tiers,
+    top,
+  });
+}
+
+export async function getFlowRankings({
+  period = "1m",
+  investors = "foreign",
+  direction = "buy",
+  market = "ALL",
+  top = 20,
+}: {
+  period?: string;
+  investors?: string;
+  direction?: string;
+  market?: string;
+  top?: number;
+} = {}) {
+  return richgoGet("/api/flow/ranking", {
+    period,
+    investors,
+    direction,
+    market,
+    top,
+  });
+}
+
+const curationKeyMap: Record<string, { endpoint: "undervalued" | "breakout"; mode?: string; label: string }> = {
+  compound_quality: { endpoint: "undervalued", mode: "composite", label: "종합 품질 저평가" },
+  income_safe: { endpoint: "undervalued", mode: "total", label: "종합 저평가" },
+  chart_breakout: { endpoint: "breakout", label: "차트 반등/돌파" },
+  health_quality: { endpoint: "undervalued", mode: "total", label: "종합 저평가" },
+  industrial_growth: { endpoint: "undervalued", mode: "gap", label: "괴리 저평가" },
+  it_stability: { endpoint: "undervalued", mode: "total", label: "종합 저평가" },
+  consumer_margin: { endpoint: "undervalued", mode: "total", label: "종합 저평가" },
+};
+
+export async function getCurationCompat(key: string) {
+  const mapped = curationKeyMap[key] ?? { endpoint: "undervalued" as const, mode: "total", label: "종합 저평가" };
+  const payload =
+    mapped.endpoint === "breakout"
+      ? await richgoGet("/api/breakout", { type: "all", limit: 100 })
+      : await richgoGet("/api/undervalued", { mode: mapped.mode, limit: 100 });
+  return {
+    ...payload,
+    data: {
+      replacedEndpoint: `/api/screener/curation/${key}`,
+      publicFallback: mapped.endpoint === "breakout" ? "/api/breakout" : `/api/undervalued?mode=${mapped.mode}`,
+      note: "Bulliza 투자 종목 발굴(/screener) is now PRO and the old curation API is gone. This result is the closest public screen.",
+      key,
+      mappedLabel: mapped.label,
+      payload: payload.data,
+    },
+  };
+}
+
+export async function getHealth() {
+  const probes = [
+    { name: "search", path: "/api/stocks/search", params: { q: "삼성전자", limit: 1 } },
+    {
+      name: "momentum",
+      path: "/api/rankings/momentum",
+      params: { metric: "price", period: "1y", countries: "KR", markets: "KOSPI,KOSDAQ", top: 1, excludeEtf: "1" },
+    },
+    { name: "ticker", path: "/api/market/ticker", params: undefined },
+  ] as const;
+  const results = [];
+  for (const probe of probes) {
+    const started = Date.now();
+    try {
+      const response = await richgoGet(probe.path, probe.params);
+      results.push({ name: probe.name, ok: true, ms: Date.now() - started, url: response.url });
+    } catch (error) {
+      results.push({
+        name: probe.name,
+        ok: false,
+        ms: Date.now() - started,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return {
+    version: MCP_VERSION,
+    baseUrl: BASE_URL,
+    site: SITE_URL,
+    migratedFrom: LEGACY_BASE_URL,
+    auth: getAuthStatus(),
+    healthy: results.every((item) => item.ok),
+    probes: results,
+    update: serviceCatalog.update,
+  };
+}
+
 export async function getConsensusPicks({
   market = "all",
   riskProfile = "balanced",
@@ -570,16 +849,25 @@ export async function getConsensusPicks({
   limit?: number;
   includePreferred?: boolean;
 } = {}): Promise<ConsensusResult> {
-  const [scores, undervaluedTotal, undervaluedComposite, undervaluedGap, aiRankings] = await Promise.all([
-    richgoGet("/api/scores", { market, sort: "score", period: "1y", limit: 100 }),
-    richgoGet("/api/undervalued", { mode: "total", limit: 100 }),
-    richgoGet("/api/undervalued", { mode: "composite", limit: 100 }),
-    richgoGet("/api/undervalued", { mode: "gap", limit: 100 }),
-    richgoGet("/api/rankings/ai", {
-      country: market === "us" ? "US" : "KR",
-      market,
-      sort: "total",
+  const [scores, undervaluedTotal, undervaluedComposite, undervaluedGap, momentum, flow] = await Promise.all([
+    softGet("/api/scores", { market, sort: "score", period: "1y", limit: 100 }),
+    softGet("/api/undervalued", { mode: "total", limit: 100 }),
+    softGet("/api/undervalued", { mode: "composite", limit: 100 }),
+    softGet("/api/undervalued", { mode: "gap", limit: 100 }),
+    softGet("/api/rankings/momentum", {
+      metric: "price",
+      period: "1y",
+      countries: rankingCountries(market),
+      markets: rankingMarkets(market),
       top: 100,
+      excludeEtf: "1",
+    }),
+    softGet("/api/flow/ranking", {
+      period: "1m",
+      investors: "foreign",
+      direction: "buy",
+      market: market === "all" ? "ALL" : market.toUpperCase(),
+      top: 50,
     }),
   ]);
 
@@ -592,7 +880,7 @@ export async function getConsensusPicks({
     if (existing) return existing;
     const pick: ConsensusPick = {
       code,
-      name: String(row.name ?? code),
+      name: String(row.nameKr ?? row.name ?? code),
       market: row.market,
       sector: row.sector,
       price: numberOrUndefined(row.price),
@@ -616,10 +904,10 @@ export async function getConsensusPicks({
   };
 
   const mergeRow = (pick: ConsensusPick, row: ScreenRow) => {
-    pick.name = pick.name || String(row.name ?? pick.code);
+    pick.name = pick.name || String(row.nameKr ?? row.name ?? pick.code);
     pick.market = pick.market ?? row.market;
     pick.sector = pick.sector ?? row.sector;
-    pick.price = pick.price ?? numberOrUndefined(row.price);
+    pick.price = pick.price ?? numberOrUndefined(row.price ?? row.lastClose);
     pick.marketCap = pick.marketCap ?? numberOrUndefined(row.marketCap);
     pick.tier = pick.tier ?? row.tier;
     pick.priceDate = pick.priceDate ?? row.priceDate;
@@ -669,23 +957,28 @@ export async function getConsensusPicks({
   addUndervalued(undervaluedComposite, "undervalued_composite", 7);
   addUndervalued(undervaluedGap, "undervalued_gap", 4);
 
-  arrayFromPayload(aiRankings).forEach((row, index) => {
+  arrayFromPayload(momentum).forEach((row, index) => {
     const pick = ensurePick(row);
     if (!pick) return;
     mergeRow(pick, row);
     pick.sourceCount += 1;
-    pick.sourceHits.push(`ai#${index + 1}`);
+    pick.sourceHits.push(`momentum#${index + 1}`);
     pick.ai = {
       rank: index + 1,
-      totalScore: numberOrUndefined(row.totalScore),
-      healthGrade: row.healthGrade,
-      healthScore: numberOrUndefined(row.healthScore),
+      totalScore: numberOrUndefined(row.primaryValue),
     };
-    pick.consensusScore += rankBoost(index + 1, 100, 28);
-    pick.consensusScore += Math.min(14, (numberOrUndefined(row.totalScore) ?? 0) / 6);
-    const healthScore = numberOrUndefined(row.healthScore) ?? 0;
-    if (healthScore >= 85) pick.consensusScore += 6;
-    else if (healthScore >= 70) pick.consensusScore += 3;
+    pick.consensusScore += rankBoost(index + 1, 100, 22);
+    addUnique(pick.reasons, [`불리자 모멘텀 랭킹 ${index + 1}위`]);
+  });
+
+  arrayFromPayload(flow).forEach((row, index) => {
+    const pick = ensurePick(row);
+    if (!pick) return;
+    mergeRow(pick, row);
+    pick.sourceCount += 1;
+    pick.sourceHits.push(`flow#${index + 1}`);
+    pick.consensusScore += rankBoost(index + 1, 50, 18);
+    addUnique(pick.reasons, [`외국인 1개월 순매수 ${index + 1}위`]);
   });
 
   const filtered = [...picks.values()]
@@ -707,7 +1000,7 @@ export async function getConsensusPicks({
       market,
       riskProfile,
       generatedAt: new Date().toISOString(),
-      sources: [scores.url, undervaluedTotal.url, undervaluedComposite.url, undervaluedGap.url, aiRankings.url],
+      sources: [scores.url, undervaluedTotal.url, undervaluedComposite.url, undervaluedGap.url, momentum.url, flow.url],
       picks: filtered,
     },
   };

@@ -1,7 +1,7 @@
 {
   "name": "richgo-finance-mcp",
-  "version": "1.0.0",
-  "description": "MCP server for public Richgo Finance data",
+  "version": "1.1.0",
+  "description": "MCP server for public Bulliza (formerly Richgo Finance) data",
   "main": "dist/index.js",
   "type": "module",
   "bin": {
@@ -11,13 +11,17 @@
     "commands",
     "dist",
     "README.md",
-    "package.json"
+    "package.json",
+    "mcp.example.json",
+    ".env.example"
   ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "check": "tsc --noEmit",
+    "update": "git pull --ff-only && npm install && npm run build",
+    "prepare": "npm run build",
     "prepack": "npm run build"
   },
   "keywords": [

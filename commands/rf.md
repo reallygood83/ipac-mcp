@@ -1,6 +1,6 @@
 # /rf
 
-Use the `richgo-finance` MCP server to search and analyze stocks through Richgo Finance public data.
+Use the `richgo-finance` MCP server to search and analyze stocks through Bulliza (`https://bulliza.com`, formerly Richgo Finance) public data.
 
 ## Input
 
@@ -11,7 +11,7 @@ Examples:
 - `/rf 셀트리온 분석해줘`
 - `/rf 068270 분석`
 - `/rf 저평가 total 상위 10개`
-- `/rf AI 랭킹 상위 종목 요약`
+- `/rf 주식 랭킹 상위 종목 요약`
 - `/rf 500만원 포트폴리오`
 - `/rf 초보자용 포트폴리오 마법사`
 - `/rf 오늘 뭐가 제일 좋아?`
@@ -31,13 +31,15 @@ Examples:
    - "저장", "Obsidian", "볼트", "노트" -> `richgo_save_obsidian_report` only if a vault path is provided or privately configured
 6. For screens, use the matching tool:
    - `richgo_get_undervalued`
-   - `richgo_get_ai_rankings`
+   - `richgo_get_rankings` (momentum / yield_premium / flow)
+   - `richgo_get_ai_rankings` (compat → momentum)
    - `richgo_get_curation`
    - `richgo_get_scores`
 7. For "오늘의 추천", "투자 매력", or "컨센서스" requests, prefer `richgo_get_consensus_picks`.
 8. For budget-based portfolio requests, prefer `richgo_build_portfolio`.
 9. For beginner wizard requests, prefer `richgo_guided_portfolio` so the client can ask for budget/risk profile through form elicitation when supported.
 10. For Obsidian saves, use `richgo_save_obsidian_report` only when the user provides `vaultPath` or the local private env var `RICHGO_OBSIDIAN_VAULT_PATH` is configured. Never invent or hardcode a personal vault path.
+11. Never invent, print, or commit Bulliza cookies. If the user has a PRO session, they must set `RICHGO_COOKIE_FILE` or `RICHGO_COOKIE` locally. If auth is missing, use public tools and tell them how to add their own cookie.
 11. Answer in Korean unless the user asks otherwise.
 
 ## Output

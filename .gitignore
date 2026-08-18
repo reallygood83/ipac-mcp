@@ -1,4 +1,12 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 .DS_Store
+.rfmcp/
+secrets/
+*cookie*
+*cookies*
+!*mcp.example.json
+!commands/**

@@ -1,13 +1,16 @@
 # Richgo Finance MCP
 
-Model Context Protocol (MCP) server for public data exposed by
-[`finance.richgo.ai`](https://finance.richgo.ai).
+Model Context Protocol (MCP) server for public data from
+[Bulliza](https://bulliza.com) (formerly Richgo Finance / `finance.richgo.ai`).
 
-It lets MCP clients search Korean stocks, fetch Richgo stock detail data, and
-use Richgo's ranking, undervaluation, AI ranking, curation, refreshed market
-dashboard, and Korea export-data screens from an assistant.
+The public API now lives at `https://bulliza.com`. The old host
+`finance.richgo.ai` 308-redirects there. `bulliza.richgo.ai` is the same product
+under the Richgo subdomain.
 
-> This project only calls public Richgo Finance endpoints by default. It does
+It lets MCP clients search Korean stocks, fetch stock detail, and use Bulliza
+ranking, undervaluation, market dashboard, and Korea export-data screens.
+
+> This project only calls public Bulliza endpoints by default. It does
 > not bypass authentication or scrape private account data.
 
 ## Tools
@@ -17,8 +20,10 @@ dashboard, and Korea export-data screens from an assistant.
 - `richgo_analyze_stock`: search/alias resolve, then fetch compact analysis.
 - `richgo_get_scores`: score ranking table.
 - `richgo_get_undervalued`: undervalued stock tabs.
-- `richgo_get_ai_rankings`: AI ranking tab.
-- `richgo_get_curation`: curated screener buckets.
+- `richgo_health`: version, `bulliza.com` base URL, and live API probes.
+- `richgo_get_rankings`: Bulliza 주식 랭킹 (`momentum`, `yield_premium`, `flow`).
+- `richgo_get_ai_rankings`: compatibility wrapper; now returns KR momentum rankings.
+- `richgo_get_curation`: maps retired screener keys onto public undervalued/breakout screens.
 - `richgo_get_breakout`: breakout/special signal endpoint.
 - `richgo_get_exports_overview`: Korea export overview, monthly export/import/trade balance history, sector-stock mappings, and export/employment momentum.
 - `richgo_get_exports_nations`: country-level export/import series and trade balances.
@@ -32,25 +37,56 @@ dashboard, and Korea export-data screens from an assistant.
 - `richgo_get_market_dashboard`: bundled refreshed start/market page data.
 - `richgo_get_market_api`: generic `/api/market/...` wrapper.
 - `richgo_get_public_api`: constrained generic `/api/...` wrapper.
-- `richgo_get_consensus_picks`: merge Richgo scores, undervaluation, gap, and AI rankings into one ranked candidate list.
+- `richgo_get_consensus_picks`: merge scores, undervaluation, momentum, and foreign-flow ranks.
 - `richgo_build_portfolio`: build an integer-share portfolio from Richgo consensus signals for a budget and risk profile.
 - `richgo_save_obsidian_report`: save a generated portfolio report to a user-provided Obsidian vault path.
 - `richgo_guided_portfolio`: beginner-friendly portfolio wizard that uses MCP form elicitation when the client supports it.
 - `richgo_service_catalog`: list exposed services.
 
-## Install
+## Update an existing install
 
-### Easiest: npx
+Bulliza moved off `finance.richgo.ai`. If this MCP is already cloned locally:
 
-After this package is published to npm, you can run it directly with `npx`.
-Add this to your MCP client config:
+```bash
+cd /path/to/rfmcp
+npm run update
+```
+
+That runs `git pull --ff-only`, reinstalls dependencies, and rebuilds `dist/`.
+Restart Cursor / Claude / Codex after the rebuild so the client reloads the
+server.
+
+If the client config points at a local `dist/index.js`, you do **not** need to
+edit that path. The new default base URL is baked into the rebuilt server.
+
+To always pick up the latest GitHub commit on restart:
 
 ```json
 {
   "mcpServers": {
     "richgo-finance": {
       "command": "npx",
-      "args": ["-y", "richgo-finance-mcp"]
+      "args": ["-y", "github:reallygood83/rfmcp"]
+    }
+  }
+}
+```
+
+Then ask `이 MCP 최신이야?` so the client calls `richgo_health`.
+
+## Install
+
+### Easiest: npx from GitHub
+
+The npm package name is reserved for a later publish. Until then, run the
+repo directly:
+
+```json
+{
+  "mcpServers": {
+    "richgo-finance": {
+      "command": "npx",
+      "args": ["-y", "github:reallygood83/rfmcp"]
     }
   }
 }
@@ -77,15 +113,6 @@ npm run build
 npm start
 ```
 
-On the original author's Mac, Homebrew Node was broken, so this bundled Node
-path was used:
-
-```bash
-export PATH=/Users/moon/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH
-npm run build
-npm start
-```
-
 ## Codex or Claude MCP config for local clone
 
 ```json
@@ -107,7 +134,7 @@ You do not need to know the MCP tool names. Ask naturally:
 - `/rf 셀트리온 분석해줘`
 - `삼성전자와 SK하이닉스 리치고 상세 지표 비교해줘`
 - `리치고 저평가 total 상위 10개 보여줘`
-- `AI 랭킹 상위 종목을 요약해줘`
+- `주식 랭킹 상위 종목을 요약해줘`
 - `리치고 시작페이지에 새로 생긴 시장 현황 데이터를 요약해줘`
 - `한국 수출 데이터 기준으로 섹터와 관련 종목을 뽑아줘`
 - `외국인과 기관 수급 흐름을 리치고 시장 데이터로 보여줘`
@@ -127,7 +154,7 @@ intended natural-language routes:
 | User says | Preferred tool | What happens |
 | --- | --- | --- |
 | `삼성전자 분석해줘`, `005930 리치고로 봐줘` | `richgo_analyze_stock` | Resolves the stock and returns compact Richgo detail. |
-| `저평가 상위 10개`, `AI 랭킹 보여줘` | `richgo_get_undervalued` / `richgo_get_ai_rankings` | Returns the requested screen. |
+| `저평가 상위 10개`, `주식 랭킹 보여줘` | `richgo_get_undervalued` / `richgo_get_rankings` | Returns the requested screen. |
 | `수출 데이터로 투자 전략`, `한국 수출 데이터 보여줘` | `richgo_get_exports_overview` / `richgo_get_exports_nations` | Returns export/import/trade-balance history and sector-stock export mappings. |
 | `시장 현황`, `시장 위험도`, `계절성`, `수급 흐름` | `richgo_get_market_dashboard` / market-specific tools | Returns the refreshed Richgo start/market page data bundle or focused market series. |
 | `오늘 투자 매력 높은 종목`, `뭐가 좋아?`, `컨센서스 픽` | `richgo_get_consensus_picks` | Combines scores, undervaluation, gap, and AI ranking into one candidate list. |
@@ -208,17 +235,75 @@ export RICHGO_OBSIDIAN_VAULT_PATH='/absolute/path/to/your/vault'
 
 Do not commit personal vault paths to this repository.
 
-## Optional auth
+## Optional login (your own cookie)
 
-Public endpoints work without auth. If you legitimately need login-only Richgo features, set your own cookie:
+Public tools work without login. If you have your own Bulliza / PRO session and
+want the server to call APIs as you, add **your** cookie on **your** machine.
+This project never ships a cookie, and it does not bypass login or payment.
 
-```bash
-export RICHGO_COOKIE='...'
+**Do not commit cookies.** Do not put real cookie values in this repo, in a
+pull request, or in chat. Keep the file outside the clone, for example
+`~/.rfmcp/cookies.json`. `.gitignore` already blocks `.env`, `.rfmcp/`, and
+`*cookie*` files.
+
+### 1. Get your cookie
+
+**Chrome / Edge / Arc**
+
+1. Open [https://bulliza.com](https://bulliza.com) and sign in.
+2. Open DevTools (`F12` or `⌥⌘I`) → **Application** → **Cookies** → `https://bulliza.com`.
+3. Find the login cookie. The name often looks like `sb-…-auth-token`.
+4. Build a header: `cookieName=cookieValue`. If there are several login cookies, join them with `; `.
+5. `document.cookie` in the Console can miss `HttpOnly` cookies. Prefer the Application panel.
+
+**Aside / other cookie export**
+
+If your browser tool saved JSON, it can be either:
+
+```json
+{
+  "cookieHeader": "name=value; other=value",
+  "cookies": [{ "name": "name", "value": "value" }]
+}
 ```
 
-This server does not bypass authentication.
+or a raw `name=value; other=value` text file. Copy that file **out of** any
+temporary session folder, then point `RICHGO_COOKIE_FILE` at the copy.
+
+### 2. Put it only in local MCP config
+
+Use the template in [`mcp.example.json`](mcp.example.json). Copy it into your
+client config (`~/.cursor/mcp.json`, Claude Desktop, Codex, etc.) and replace
+the placeholder path. Do not copy a real cookie into the example file.
+
+```json
+{
+  "mcpServers": {
+    "richgo-finance": {
+      "command": "npx",
+      "args": ["-y", "github:reallygood83/rfmcp"],
+      "env": {
+        "RICHGO_COOKIE_FILE": "/absolute/path/to/your/bulliza-cookies.json"
+      }
+    }
+  }
+}
+```
+
+Or set a raw header in env (still local only):
+
+```bash
+export RICHGO_COOKIE='name=value; other=value'
+```
+
+Restart the MCP client. Ask `이 MCP 로그인됐어?` so `richgo_health` can confirm
+a cookie file is configured. It reports names/role hints only, never cookie
+values.
+
+Cookies expire. If calls start looking logged-out, export a fresh cookie and
+replace the local file. Never publish that file to GitHub.
 
 ## Disclaimer
 
-Richgo Finance data is informational only and is not investment advice. Final
+Bulliza data is informational only and is not investment advice. Final
 investment decisions and responsibility belong to the user.
