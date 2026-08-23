@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-export const MCP_VERSION = "1.1.0";
+export const MCP_VERSION = "1.2.0";
 export const SITE_URL = "https://bulliza.com";
 const LEGACY_BASE_URL = "https://finance.richgo.ai";
 const ALIAS_SITE_URL = "https://bulliza.richgo.ai";
@@ -250,6 +250,68 @@ export const serviceCatalog = {
       notes: "Constrained generic GET wrapper for public Richgo API paths not yet promoted to a first-class tool.",
     },
     {
+      service: "signals",
+      endpoint: "/api/exports/alerts + /api/signals",
+      tool: "richgo_get_signals",
+      notes:
+        "Export/company alerts with a freshness contract: asOf, ageDays, freshnessStatus, and stale warnings. Optionally bundles market signals (turnaround, volume spike, gap change).",
+    },
+    {
+      service: "daily_brief",
+      endpoint: "/api/market/live-* + /api/lab/* + /api/macro/* + /api/market/econ-calendar",
+      tool: "richgo_get_daily_brief",
+      notes:
+        "One-call home briefing: live indices, AI market issues, combined market score, fear/greed, pension trades, smart money, economic calendar, export alerts, optional watchlist. Per-section ok/error so partial failures are visible.",
+    },
+    {
+      service: "fear_greed",
+      endpoint: "/api/macro/fear-greed-history",
+      tool: "richgo_get_fear_greed",
+      notes: "Market fear-greed score history with latest zone classification (extreme_fear..extreme_greed).",
+    },
+    {
+      service: "economic_calendar",
+      endpoint: "/api/market/econ-calendar",
+      tool: "richgo_get_economic_calendar",
+      notes: "Economic event calendar filtered by date window, importance, and country.",
+    },
+    {
+      service: "pension_trades",
+      endpoint: "/api/lab/pension-tracker",
+      tool: "richgo_get_pension_trades",
+      notes: "국민연금 등 연기금 순매수/순매도 상위 종목과 섹터 이동.",
+    },
+    {
+      service: "smart_money",
+      endpoint: "/api/lab/smart-money",
+      tool: "richgo_get_smart_money",
+      notes: "외국인/기관 동반 순매수(스마트머니) 상위 종목.",
+    },
+    {
+      service: "sector_cycle",
+      endpoint: "/api/sector-cycle/phases + /api/sector-cycle/signals",
+      tool: "richgo_get_sector_cycle",
+      notes: "Sector cycle phases (반도체 등 11개 섹터) with optional per-sector signal detail.",
+    },
+    {
+      service: "investment_map",
+      endpoint: "/api/lab/rankings-board",
+      tool: "richgo_get_investment_map",
+      notes: "Sector-aggregated valuation/gap map built from the public rankings board (no dedicated map API exists).",
+    },
+    {
+      service: "compare_stocks",
+      endpoint: "/api/stocks/search + /api/stocks/{ticker}",
+      tool: "richgo_compare_stocks",
+      notes: "Side-by-side comparison of 2-6 stocks across price, valuation, profitability, and gap metrics.",
+    },
+    {
+      service: "surface_audit",
+      endpoint: "public pages + key APIs",
+      tool: "richgo_audit_surface",
+      notes: "Monitors public page redirects/emptiness and API staleness (e.g. /flow, /help, export alerts age).",
+    },
+    {
       service: "consensus_picks",
       endpoint: "/api/scores + /api/undervalued + /api/rankings/momentum + /api/flow/ranking",
       tool: "richgo_get_consensus_picks",
@@ -431,7 +493,7 @@ export async function richgoGet(path: string, params?: Record<string, string | n
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -477,7 +539,7 @@ function isKoreanIndexTicker(item: Record<string, unknown>) {
   return indicator === "KOSPI_CLOSE" || indicator === "KOSDAQ_CLOSE" || label === "코스피" || label === "코스닥";
 }
 
-function isoDate(value: unknown) {
+export function isoDate(value: unknown) {
   if (typeof value !== "string") return undefined;
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
 }
@@ -531,8 +593,113 @@ export function annotateMarketTickerFreshness(response: RichgoResponse, now = ne
   };
 }
 
+// ---------------------------------------------------------------------------
+// Common freshness contract (source / asOf / fetchedAt / ageDays / status / warnings)
+// ---------------------------------------------------------------------------
+
+export type FreshnessStatus = "fresh" | "recent" | "stale" | "very_stale" | "unknown";
+
+export type Freshness = {
+  source: string;
+  asOf?: string;
+  fetchedAt: string;
+  ageDays?: number;
+  freshnessStatus: FreshnessStatus;
+  warnings: string[];
+};
+
+function parseDateLoose(value: unknown): Date | undefined {
+  if (typeof value !== "string") return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined;
+  const parsed = new Date(value.length > 10 ? value : `${value}T15:30:00+09:00`);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+const AS_OF_KEYS = ["asOf", "updatedAt", "priceDate", "dataEnd", "to", "date"] as const;
+
+function findAsOf(data: unknown, depth = 0): string | undefined {
+  if (!isRecord(data) || depth > 2) return undefined;
+  for (const key of AS_OF_KEYS) {
+    const value = data[key];
+    if (typeof value === "string" && parseDateLoose(value)) return value;
+  }
+  for (const value of Object.values(data)) {
+    if (isRecord(value)) {
+      const nested = findAsOf(value, depth + 1);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
+export function buildFreshness(source: string, asOf: string | undefined, now = new Date()): Freshness {
+  const fetchedAt = now.toISOString();
+  const warnings: string[] = [];
+  const parsed = asOf ? parseDateLoose(asOf) : undefined;
+  if (!parsed) {
+    return {
+      source,
+      asOf,
+      fetchedAt,
+      freshnessStatus: "unknown",
+      warnings: ["No asOf/updatedAt date found in the payload. Verify recency manually before citing values as current."],
+    };
+  }
+  const ageDays = Math.max(0, Math.floor((now.getTime() - parsed.getTime()) / 86_400_000));
+  let freshnessStatus: FreshnessStatus = "fresh";
+  if (ageDays > 30) freshnessStatus = "very_stale";
+  else if (ageDays > 7) freshnessStatus = "stale";
+  else if (ageDays > 1) freshnessStatus = "recent";
+  if (ageDays > 7) {
+    warnings.push(
+      `Data asOf ${asOf} is ${ageDays} days old. Treat as ${freshnessStatus} and do not present it as current without verification.`,
+    );
+  }
+  return { source, asOf, fetchedAt, ageDays, freshnessStatus, warnings };
+}
+
+export function annotateFreshness(response: RichgoResponse, asOfOverride?: string): RichgoResponse & { freshness: Freshness } {
+  const asOf = asOfOverride ?? findAsOf(response.data);
+  return { ...response, freshness: buildFreshness(response.url, asOf) };
+}
+
 export async function searchStock(query: string, limit = 8): Promise<RichgoResponse> {
-  return richgoGet("/api/stocks/search", { q: query, limit });
+  const response = await richgoGet("/api/stocks/search", { q: query, limit });
+  const data = response.data as Record<string, any>;
+  if (!isRecord(data) || !Array.isArray(data.data)) return response;
+  const rows = data.data as StockSearchResult[];
+  const reordered = reorderSearchResults(query, rows);
+  const changed = reordered.some((row, index) => row !== rows[index]);
+  return {
+    ...response,
+    data: {
+      ...data,
+      data: reordered,
+      reordered: changed,
+      reorderNote: changed
+        ? "This MCP re-ranked Bulliza search results so exact-name matches and six-digit main listings come first."
+        : undefined,
+    },
+  };
+}
+
+function reorderSearchResults(query: string, rows: StockSearchResult[]): StockSearchResult[] {
+  const compact = query.trim().replace(/\s+/g, "").toLowerCase();
+  if (!compact) return rows;
+  const scoreOf = (row: StockSearchResult) => {
+    const name = String(row.name ?? "").replace(/\s+/g, "");
+    const nameLower = name.toLowerCase();
+    const code = String(row.code ?? "");
+    if (nameLower === compact || code === query.trim()) return 0;
+    if (/^\d{6}$/.test(code) && nameLower.startsWith(compact) && !/우[A-Z0-9]*$/.test(name)) return 1;
+    if (nameLower.startsWith(compact)) return 2;
+    if (nameLower.includes(compact)) return 3;
+    return 4;
+  };
+  return rows
+    .map((row, index) => ({ row, index, score: scoreOf(row) }))
+    .sort((a, b) => a.score - b.score || a.index - b.index)
+    .map((item) => item.row);
 }
 
 export async function resolveTicker(query: string): Promise<{ ticker: string; candidates: StockSearchResult[]; source: string }> {
@@ -677,7 +844,7 @@ function sortConsensus(a: ConsensusPick, b: ConsensusPick) {
   return (b.ai?.totalScore ?? 0) - (a.ai?.totalScore ?? 0);
 }
 
-async function softGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<RichgoResponse> {
+export async function softGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<RichgoResponse> {
   try {
     return await richgoGet(path, params);
   } catch (error) {

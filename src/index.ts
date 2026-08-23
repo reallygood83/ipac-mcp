@@ -3,6 +3,7 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mc
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import {
+  annotateFreshness,
   annotateMarketTickerFreshness,
   buildPortfolio,
   getCurationCompat,
@@ -21,8 +22,20 @@ import {
   searchStock,
   serviceCatalog,
   summarizeStockDetail,
+  type RichgoResponse,
   type RiskProfile,
 } from "./richgo.js";
+import {
+  compareStocks,
+  getEconomicCalendar,
+  getFearGreed,
+  getInvestmentMap,
+  getPensionTrades,
+  getSectorCycle,
+  getSignals,
+  getSmartMoney,
+} from "./coverage.js";
+import { auditSurface, getDailyBrief } from "./brief.js";
 
 const server = new McpServer({
   name: "richgo-finance-mcp",
@@ -46,6 +59,12 @@ function withNotice(payload: unknown) {
       "Information from Bulliza (formerly Richgo Finance) is for reference only and is not investment advice.",
     payload,
   };
+}
+
+// Common freshness contract: wrap a raw Bulliza response with
+// source/asOf/fetchedAt/ageDays/freshnessStatus/warnings metadata.
+function freshText(response: RichgoResponse) {
+  return jsonText(withNotice(annotateFreshness(response)));
 }
 
 server.registerResource(
@@ -122,7 +141,7 @@ server.registerTool(
       limit: z.number().int().min(1).max(50).default(8),
     }),
   },
-  async ({ query, limit }) => jsonText(withNotice(await searchStock(query, limit))),
+  async ({ query, limit }) => freshText(await searchStock(query, limit)),
 );
 
 server.registerTool(
@@ -180,16 +199,14 @@ server.registerTool(
     }),
   },
   async ({ market, sort, tier, period, limit }) =>
-    jsonText(
-      withNotice(
-        await richgoGet("/api/scores", {
-          market,
-          sort,
-          tier,
-          period,
-          limit,
-        }),
-      ),
+    freshText(
+      await richgoGet("/api/scores", {
+        market,
+        sort,
+        tier,
+        period,
+        limit,
+      }),
     ),
 );
 
@@ -204,7 +221,7 @@ server.registerTool(
       limit: z.number().int().min(1).max(500).default(100),
     }),
   },
-  async ({ mode, limit }) => jsonText(withNotice(await richgoGet("/api/undervalued", { mode, limit }))),
+  async ({ mode, limit }) => freshText(await richgoGet("/api/undervalued", { mode, limit })),
 );
 
 server.registerTool(
@@ -228,12 +245,12 @@ server.registerTool(
   },
   async ({ view, metric, period, countries, markets, tiers, top, excludeEtf, investors, direction }) => {
     if (view === "flow") {
-      return jsonText(withNotice(await getFlowRankings({ period, investors, direction, market: "ALL", top })));
+      return freshText(await getFlowRankings({ period, investors, direction, market: "ALL", top }));
     }
     if (view === "yield_premium") {
-      return jsonText(withNotice(await getYieldPremiumRankings({ metric, markets, tiers, top })));
+      return freshText(await getYieldPremiumRankings({ metric, markets, tiers, top }));
     }
-    return jsonText(withNotice(await getMomentumRankings({ metric, period, countries, markets, tiers, top, excludeEtf })));
+    return freshText(await getMomentumRankings({ metric, period, countries, markets, tiers, top, excludeEtf }));
   },
 );
 
@@ -300,7 +317,7 @@ server.registerTool(
       limit: z.number().int().min(1).max(500).default(300),
     }),
   },
-  async ({ type, limit }) => jsonText(withNotice(await richgoGet("/api/breakout", { type, limit }))),
+  async ({ type, limit }) => freshText(await richgoGet("/api/breakout", { type, limit })),
 );
 
 server.registerTool(
@@ -311,7 +328,7 @@ server.registerTool(
       "Fetch the refreshed Richgo Korea export overview. Use for 한국 수출 데이터, export-driven investment ideas, export/import/trade-balance history, sector-to-stock export mappings, and export/employment momentum quadrants.",
     inputSchema: z.object({}),
   },
-  async () => jsonText(withNotice(await richgoGet("/api/exports/overview"))),
+  async () => freshText(await richgoGet("/api/exports/overview")),
 );
 
 server.registerTool(
@@ -322,7 +339,7 @@ server.registerTool(
       "Fetch country-level Korea export/import series from Richgo's export section, including top nation trade balances and recent monthly values.",
     inputSchema: z.object({}),
   },
-  async () => jsonText(withNotice(await richgoGet("/api/exports/nations"))),
+  async () => freshText(await richgoGet("/api/exports/nations")),
 );
 
 server.registerTool(
@@ -333,7 +350,7 @@ server.registerTool(
       "Fetch regional export ranking data from Richgo's Korea export section, including local export totals and change rates.",
     inputSchema: z.object({}),
   },
-  async () => jsonText(withNotice(await richgoGet("/api/exports/region-ranking"))),
+  async () => freshText(await richgoGet("/api/exports/region-ranking")),
 );
 
 server.registerTool(
@@ -344,7 +361,7 @@ server.registerTool(
       "Fetch headline market ticker values from the refreshed Richgo start/market page, such as KOSPI, KOSDAQ, USD/KRW, WTI, and US indices. The response includes freshness metadata and warnings when Korean index dates look stale.",
     inputSchema: z.object({}),
   },
-  async () => jsonText(withNotice(annotateMarketTickerFreshness(await richgoGet("/api/market/ticker")))),
+  async () => freshText(annotateMarketTickerFreshness(await richgoGet("/api/market/ticker"))),
 );
 
 const marketSchema = z
@@ -364,7 +381,7 @@ server.registerTool(
       timeframe: z.string().regex(/^[A-Za-z0-9_-]{1,16}$/).default("W").describe("Timeframe accepted by Richgo, e.g. D, W, M."),
     }),
   },
-  async ({ market, timeframe }) => jsonText(withNotice(await richgoGet(`/api/market/${market}/score-history`, { timeframe }))),
+  async ({ market, timeframe }) => freshText(await richgoGet(`/api/market/${market}/score-history`, { timeframe })),
 );
 
 server.registerTool(
@@ -378,7 +395,7 @@ server.registerTool(
       period: z.string().regex(/^[A-Za-z0-9_-]{1,16}$/).default("6m").describe("Period accepted by Richgo, commonly 1m, 3m, 6m, or 1y."),
     }),
   },
-  async ({ market, period }) => jsonText(withNotice(await richgoGet(`/api/market/${market}/investor-trend`, { period }))),
+  async ({ market, period }) => freshText(await richgoGet(`/api/market/${market}/investor-trend`, { period })),
 );
 
 server.registerTool(
@@ -396,7 +413,7 @@ server.registerTool(
     }),
   },
   async ({ market, type, freq, from, mode }) =>
-    jsonText(withNotice(await richgoGet(`/api/market/${market}/valuation-history`, { type, freq, from, mode }))),
+    freshText(await richgoGet(`/api/market/${market}/valuation-history`, { type, freq, from, mode })),
 );
 
 server.registerTool(
@@ -411,7 +428,7 @@ server.registerTool(
       mode: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("month").describe("Mode accepted by Richgo, e.g. month or year."),
     }),
   },
-  async ({ market, ref, mode }) => jsonText(withNotice(await richgoGet("/api/market/seasonality", { market, ref, mode }))),
+  async ({ market, ref, mode }) => freshText(await richgoGet("/api/market/seasonality", { market, ref, mode })),
 );
 
 server.registerTool(
@@ -425,7 +442,7 @@ server.registerTool(
       ref: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Reference date, YYYY-MM-DD."),
     }),
   },
-  async ({ granularity, ref }) => jsonText(withNotice(await richgoGet("/api/market/global-compare", { granularity, ref }))),
+  async ({ granularity, ref }) => freshText(await richgoGet("/api/market/global-compare", { granularity, ref })),
 );
 
 server.registerTool(
@@ -489,7 +506,7 @@ server.registerTool(
   async ({ path, params }) => {
     const safePath = path.replace(/^\/+/, "");
     if (safePath.includes("..")) throw new Error("Path traversal is not allowed.");
-    return jsonText(withNotice(await richgoGet(`/api/market/${safePath}`, params)));
+    return freshText(await richgoGet(`/api/market/${safePath}`, params));
   },
 );
 
@@ -504,7 +521,151 @@ server.registerTool(
       params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
     }),
   },
-  async ({ path, params }) => jsonText(withNotice(await publicApi(path, params))),
+  async ({ path, params }) => freshText(await publicApi(path, params)),
+);
+
+server.registerTool(
+  "richgo_get_signals",
+  {
+    title: "Get Bulliza export/company alert signals",
+    description:
+      "Use for 시그널, 알림, 수출 경보, ranking jump alerts, or when checking whether Bulliza signals are up to date. Returns /api/exports/alerts rows with asOf, ageDays, and explicit stale warnings, plus optional market signals (턴어라운드, 거래량 급증, 갭 변화).",
+    inputSchema: z.object({
+      staleAfterDays: z.number().int().min(1).max(90).default(7).describe("Warn when the newest alert is older than this many days."),
+      limit: z.number().int().min(1).max(500).default(100),
+      includeMarketSignals: z.boolean().default(true).describe("Also include /api/signals (turnaround, volume spike, gap change)."),
+    }),
+  },
+  async ({ staleAfterDays, limit, includeMarketSignals }) =>
+    jsonText(withNotice(await getSignals({ staleAfterDays, limit, includeMarketSignals }))),
+);
+
+server.registerTool(
+  "richgo_get_daily_brief",
+  {
+    title: "Get Bulliza daily home briefing",
+    description:
+      "Use for '오늘 시장 어때?', 데일리 브리핑, 아침 브리핑, or a one-call home summary. Bundles live indices, AI market issues, combined market score, fear/greed, 국민연금 매매, smart money, economic calendar, and export alerts. Each section reports ok/error separately so partial failures are visible; staleSections lists anything old.",
+    inputSchema: z.object({
+      watchlist: z.array(z.string()).default([]).describe("Optional stock names/tickers (max 6) for a watchlist quotes section."),
+    }),
+  },
+  async ({ watchlist }) => jsonText(withNotice(await getDailyBrief({ watchlist }))),
+);
+
+server.registerTool(
+  "richgo_get_fear_greed",
+  {
+    title: "Get Bulliza fear & greed index",
+    description:
+      "Use for 공포탐욕지수, 시장 심리, fear and greed. Returns the score history and the latest value with a zone label (extreme_fear..extreme_greed) and freshness metadata.",
+    inputSchema: z.object({
+      market: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("kospi"),
+      historyDays: z.number().int().min(1).max(731).default(30),
+    }),
+  },
+  async ({ market, historyDays }) => jsonText(withNotice(await getFearGreed({ market, historyDays }))),
+);
+
+server.registerTool(
+  "richgo_get_economic_calendar",
+  {
+    title: "Get economic calendar events",
+    description:
+      "Use for 경제 일정, 경제 캘린더, CPI/FOMC/금리 발표 일정. Filters Bulliza's economic calendar by date window, importance (1-3), and country.",
+    inputSchema: z.object({
+      daysAhead: z.number().int().min(0).max(60).default(7),
+      daysBack: z.number().int().min(0).max(30).default(0),
+      minImportance: z.number().int().min(1).max(3).default(1),
+      country: z.string().optional().describe("Filter to one country name as used by Bulliza, e.g. 'United States', 'Korea'."),
+      limit: z.number().int().min(1).max(300).default(80),
+    }),
+  },
+  async ({ daysAhead, daysBack, minImportance, country, limit }) =>
+    jsonText(withNotice(await getEconomicCalendar({ daysAhead, daysBack, minImportance, country, limit }))),
+);
+
+server.registerTool(
+  "richgo_get_pension_trades",
+  {
+    title: "Get pension fund trades",
+    description:
+      "Use for 국민연금 매매, 연기금 순매수/순매도, pension tracker. Returns top buys/sells, totals, and sector moves with asOf freshness.",
+    inputSchema: z.object({
+      period: z.string().regex(/^[A-Za-z0-9_-]{1,16}$/).default("daily").describe("Period key accepted by Bulliza, e.g. daily."),
+    }),
+  },
+  async ({ period }) => jsonText(withNotice(await getPensionTrades({ period }))),
+);
+
+server.registerTool(
+  "richgo_get_smart_money",
+  {
+    title: "Get smart money accumulation list",
+    description:
+      "Use for 스마트머니, 외국인+기관 동반 매수, smart money flows. Returns stocks with sustained foreign/institution net buying, health scores, and freshness metadata.",
+    inputSchema: z.object({
+      top: z.number().int().min(1).max(100).default(30),
+    }),
+  },
+  async ({ top }) => jsonText(withNotice(await getSmartMoney({ top }))),
+);
+
+server.registerTool(
+  "richgo_get_sector_cycle",
+  {
+    title: "Get sector cycle phases",
+    description:
+      "Use for 섹터 사이클, 반도체 사이클, 업황 국면. Returns all sector phase states (11 sectors) and, when sector is given (e.g. semiconductor), detailed cycle signals trimmed to recent history.",
+    inputSchema: z.object({
+      sector: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional().describe("Sector id from availableSectors, e.g. semiconductor."),
+      historyPoints: z.number().int().min(4).max(120).default(24).describe("Max points kept per time series in the sector detail."),
+    }),
+  },
+  async ({ sector, historyPoints }) => jsonText(withNotice(await getSectorCycle({ sector, historyPoints }))),
+);
+
+server.registerTool(
+  "richgo_get_investment_map",
+  {
+    title: "Get sector-aggregated investment map",
+    description:
+      "Use for 투자 지도, 섹터 지도, 어느 섹터가 저평가?, sector heatmap style questions. Aggregates the public rankings board by sector: stock counts, average gap/PER/PBR, and top undervalued stocks per sector.",
+    inputSchema: z.object({
+      market: z.enum(["all", "kospi", "kosdaq"]).default("all"),
+      topSectors: z.number().int().min(1).max(40).default(12),
+      stocksPerSector: z.number().int().min(1).max(20).default(5),
+    }),
+  },
+  async ({ market, topSectors, stocksPerSector }) =>
+    jsonText(withNotice(await getInvestmentMap({ market, topSectors, stocksPerSector }))),
+);
+
+server.registerTool(
+  "richgo_compare_stocks",
+  {
+    title: "Compare stocks side by side",
+    description:
+      "Use for 'A랑 B 비교해줘', 종목 비교, which is cheaper/better questions. Resolves 2-6 stock names/tickers and compares price, market cap, PER, PBR, ROE, margins, debt, gap, and FCF, marking the best value per metric.",
+    inputSchema: z.object({
+      stocks: z.array(z.string().min(1)).min(2).max(6).describe("Stock names or six-digit tickers, e.g. ['삼성전자', 'SK하이닉스']."),
+    }),
+  },
+  async ({ stocks }) => jsonText(withNotice(await compareStocks(stocks))),
+);
+
+server.registerTool(
+  "richgo_audit_surface",
+  {
+    title: "Audit Bulliza public surface health",
+    description:
+      "Use for '사이트 상태 점검', 서피스 감시, or automated monitoring of bulliza.com. Checks public page redirects (/flow, /help 등), suspiciously small pages, key API availability, and export alert staleness. Returns a healthy flag and an issues list.",
+    inputSchema: z.object({
+      pages: z.array(z.string().regex(/^\/[A-Za-z0-9/_-]*$/)).optional().describe("Page paths to audit. Defaults to the main public pages."),
+      signalStaleAfterDays: z.number().int().min(1).max(90).default(7),
+    }),
+  },
+  async ({ pages, signalStaleAfterDays }) => jsonText(withNotice(await auditSurface({ pages, signalStaleAfterDays }))),
 );
 
 server.registerTool(

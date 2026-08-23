@@ -1,6 +1,6 @@
 {
   "name": "richgo-finance-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "MCP server for public Bulliza (formerly Richgo Finance) data",
   "main": "dist/index.js",
   "type": "module",

@@ -43,6 +43,24 @@ ranking, undervaluation, market dashboard, and Korea export-data screens.
 - `richgo_guided_portfolio`: beginner-friendly portfolio wizard that uses MCP form elicitation when the client supports it.
 - `richgo_service_catalog`: list exposed services.
 
+### New in 1.2.0
+
+- `richgo_get_signals`: export/company alerts from `/api/exports/alerts` with `asOf`, `ageDays`, and stale warnings, plus market signals (턴어라운드, 거래량 급증, 갭 변화).
+- `richgo_get_daily_brief`: one-call home briefing — live indices, AI market issues, market score, fear/greed, 국민연금 매매, smart money, economic calendar, alerts, optional watchlist. Sections fail independently and stale sections are listed.
+- `richgo_get_fear_greed`: 공포·탐욕 지수 history with zone labels.
+- `richgo_get_economic_calendar`: economic events filtered by window/importance/country.
+- `richgo_get_pension_trades`: 연기금 순매수/순매도 상위와 섹터 이동.
+- `richgo_get_smart_money`: 외국인+기관 동반 순매수 종목.
+- `richgo_get_sector_cycle`: 11개 섹터 사이클 국면 + 섹터별 상세 신호.
+- `richgo_get_investment_map`: rankings board를 섹터별로 집계한 저평가 지도.
+- `richgo_compare_stocks`: 2–6개 종목의 가격/밸류에이션/수익성 비교(지표별 best 표시).
+- `richgo_audit_surface`: 공개 페이지 리다이렉트·빈 화면·신호 노후화 자동 감시.
+
+Every raw-data tool response now carries a common freshness contract:
+`freshness: { source, asOf, fetchedAt, ageDays, freshnessStatus, warnings }`.
+`richgo_search_stock` also re-ranks results so exact-name matches and six-digit
+main listings come before ETFs and preferred shares.
+
 ## Update an existing install
 
 Bulliza moved off `finance.richgo.ai`. If this MCP is already cloned locally:
