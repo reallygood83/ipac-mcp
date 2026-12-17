@@ -1,17 +1,11 @@
-# Richgo Finance MCP
+# IPAC MCP
 
-Model Context Protocol (MCP) server for public data from
-[Bulliza](https://bulliza.com) (formerly Richgo Finance / `finance.richgo.ai`).
+한국·미국 주식 데이터를 Claude 같은 AI에 연결하는 MCP 서버입니다. 설치 하나로
+IPAC 점수·랭킹·시장 대시보드, OpenDART 공시·재무, KRX 시세, 한국투자증권,
+지분 공시, 미국 주식(Alpha Vantage), 한국은행 거시지표를 함께 씁니다.
 
-The public API now lives at `https://bulliza.com`. The old host
-`finance.richgo.ai` 308-redirects there. `bulliza.richgo.ai` is the same product
-under the Richgo subdomain.
-
-It lets MCP clients search Korean stocks, fetch stock detail, and use Bulliza
-ranking, undervaluation, market dashboard, and Korea export-data screens.
-
-> This project only calls public Bulliza endpoints by default. It does
-> not bypass authentication or scrape private account data.
+> IPAC 점수·랭킹·시장 데이터(`ipac_*` 도구)는 [bulliza.com](https://bulliza.com)의
+> 공개 API에서 가져옵니다. 로그인 우회나 비공개 계정 데이터 수집은 하지 않습니다.
 
 ## 빠른 설치
 
@@ -33,57 +27,57 @@ ranking, undervaluation, market dashboard, and Korea export-data screens.
 
 > **저장소 이름이 `rfmcp`에서 `ipac-mcp`로 바뀌었습니다.** GitHub가 옛 주소를
 > 새 주소로 자동 연결하므로 기존 설정(`github:reallygood83/rfmcp`)도 계속 동작하지만,
-> 새 주소로 바꿔 두기를 권합니다. 환경변수 이름(`RFMCP_*`)과 MCP 서버 이름
-> (`richgo-finance`)은 기존 설정이 깨지지 않도록 그대로 둡니다.
+> 새 주소로 바꿔 두기를 권합니다. 도구 이름은 `richgo_*`에서 `ipac_*`로 바뀌었고,
+> 환경변수 이름(`RFMCP_*`, `RICHGO_*`)은 기존 설정이 깨지지 않도록 그대로 둡니다.
 
 ## Tools
 
-- `richgo_search_stock`: search by Korean stock name or ticker.
-- `richgo_get_stock_detail`: fetch public detail for a ticker.
-- `richgo_analyze_stock`: search/alias resolve, then fetch compact analysis.
-- `richgo_get_scores`: score ranking table.
-- `richgo_get_undervalued`: undervalued stock tabs.
-- `richgo_health`: version, `bulliza.com` base URL, and live API probes.
-- `richgo_get_rankings`: Bulliza 주식 랭킹 (`momentum`, `yield_premium`, `flow`).
-- `richgo_get_ai_rankings`: compatibility wrapper; now returns KR momentum rankings.
-- `richgo_get_curation`: maps retired screener keys onto public undervalued/breakout screens.
-- `richgo_get_breakout`: breakout/special signal endpoint.
-- `richgo_get_exports_overview`: Korea export overview, monthly export/import/trade balance history, sector-stock mappings, and export/employment momentum.
-- `richgo_get_exports_nations`: country-level export/import series and trade balances.
-- `richgo_get_exports_region_ranking`: regional export rankings and change rates.
-- `richgo_get_market_ticker`: headline market ticker snapshot, with freshness metadata for Korean index dates.
-- `richgo_get_market_score_history`: market environment score history.
-- `richgo_get_market_investor_trend`: foreign/institution/pension/individual investor flow trends.
-- `richgo_get_market_valuation_history`: market PER/PBR valuation history.
-- `richgo_get_market_seasonality`: market seasonality distribution and trajectory.
-- `richgo_get_market_global_compare`: global market comparison trajectories.
-- `richgo_get_market_dashboard`: bundled refreshed start/market page data.
-- `richgo_get_market_api`: generic `/api/market/...` wrapper.
-- `richgo_get_public_api`: constrained generic `/api/...` wrapper.
-- `richgo_get_consensus_picks`: merge scores, undervaluation, momentum, and foreign-flow ranks.
-- `richgo_build_portfolio`: build an integer-share portfolio from Richgo consensus signals for a budget and risk profile.
-- `richgo_save_obsidian_report`: save a generated portfolio report to a user-provided Obsidian vault path.
-- `richgo_guided_portfolio`: beginner-friendly portfolio wizard that uses MCP form elicitation when the client supports it.
-- `richgo_service_catalog`: list exposed services.
+- `ipac_search_stock`: search by Korean stock name or ticker.
+- `ipac_get_stock_detail`: fetch public detail for a ticker.
+- `ipac_analyze_stock`: search/alias resolve, then fetch compact analysis.
+- `ipac_get_scores`: score ranking table.
+- `ipac_get_undervalued`: undervalued stock tabs.
+- `ipac_health`: version, `bulliza.com` base URL, and live API probes.
+- `ipac_get_rankings`: IPAC 주식 랭킹 (`momentum`, `yield_premium`, `flow`).
+- `ipac_get_ai_rankings`: compatibility wrapper; now returns KR momentum rankings.
+- `ipac_get_curation`: maps retired screener keys onto public undervalued/breakout screens.
+- `ipac_get_breakout`: breakout/special signal endpoint.
+- `ipac_get_exports_overview`: Korea export overview, monthly export/import/trade balance history, sector-stock mappings, and export/employment momentum.
+- `ipac_get_exports_nations`: country-level export/import series and trade balances.
+- `ipac_get_exports_region_ranking`: regional export rankings and change rates.
+- `ipac_get_market_ticker`: headline market ticker snapshot, with freshness metadata for Korean index dates.
+- `ipac_get_market_score_history`: market environment score history.
+- `ipac_get_market_investor_trend`: foreign/institution/pension/individual investor flow trends.
+- `ipac_get_market_valuation_history`: market PER/PBR valuation history.
+- `ipac_get_market_seasonality`: market seasonality distribution and trajectory.
+- `ipac_get_market_global_compare`: global market comparison trajectories.
+- `ipac_get_market_dashboard`: bundled refreshed start/market page data.
+- `ipac_get_market_api`: generic `/api/market/...` wrapper.
+- `ipac_get_public_api`: constrained generic `/api/...` wrapper.
+- `ipac_get_consensus_picks`: merge scores, undervaluation, momentum, and foreign-flow ranks.
+- `ipac_build_portfolio`: build an integer-share portfolio from IPAC consensus signals for a budget and risk profile.
+- `ipac_save_obsidian_report`: save a generated portfolio report to a user-provided Obsidian vault path.
+- `ipac_guided_portfolio`: beginner-friendly portfolio wizard that uses MCP form elicitation when the client supports it.
+- `ipac_service_catalog`: list exposed services.
 - `rf_sources_status`: connection status of every data source in the gateway (see 1.3.0 below).
 - `ecos_get_indicator`, `ecos_key_statistics`, `ecos_list_tables`, `ecos_list_items`, `ecos_get_series`: Bank of Korea ECOS macro data.
 
 ### New in 1.2.0
 
-- `richgo_get_signals`: export/company alerts from `/api/exports/alerts` with `asOf`, `ageDays`, and stale warnings, plus market signals (턴어라운드, 거래량 급증, 갭 변화).
-- `richgo_get_daily_brief`: one-call home briefing — live indices, AI market issues, market score, fear/greed, 국민연금 매매, smart money, economic calendar, alerts, optional watchlist. Sections fail independently and stale sections are listed.
-- `richgo_get_fear_greed`: 공포·탐욕 지수 history with zone labels.
-- `richgo_get_economic_calendar`: economic events filtered by window/importance/country.
-- `richgo_get_pension_trades`: 연기금 순매수/순매도 상위와 섹터 이동.
-- `richgo_get_smart_money`: 외국인+기관 동반 순매수 종목.
-- `richgo_get_sector_cycle`: 11개 섹터 사이클 국면 + 섹터별 상세 신호.
-- `richgo_get_investment_map`: rankings board를 섹터별로 집계한 저평가 지도.
-- `richgo_compare_stocks`: 2–6개 종목의 가격/밸류에이션/수익성 비교(지표별 best 표시).
-- `richgo_audit_surface`: 공개 페이지 리다이렉트·빈 화면·신호 노후화 자동 감시.
+- `ipac_get_signals`: export/company alerts from `/api/exports/alerts` with `asOf`, `ageDays`, and stale warnings, plus market signals (턴어라운드, 거래량 급증, 갭 변화).
+- `ipac_get_daily_brief`: one-call home briefing — live indices, AI market issues, market score, fear/greed, 국민연금 매매, smart money, economic calendar, alerts, optional watchlist. Sections fail independently and stale sections are listed.
+- `ipac_get_fear_greed`: 공포·탐욕 지수 history with zone labels.
+- `ipac_get_economic_calendar`: economic events filtered by window/importance/country.
+- `ipac_get_pension_trades`: 연기금 순매수/순매도 상위와 섹터 이동.
+- `ipac_get_smart_money`: 외국인+기관 동반 순매수 종목.
+- `ipac_get_sector_cycle`: 11개 섹터 사이클 국면 + 섹터별 상세 신호.
+- `ipac_get_investment_map`: rankings board를 섹터별로 집계한 저평가 지도.
+- `ipac_compare_stocks`: 2–6개 종목의 가격/밸류에이션/수익성 비교(지표별 best 표시).
+- `ipac_audit_surface`: 공개 페이지 리다이렉트·빈 화면·신호 노후화 자동 감시.
 
 Every raw-data tool response now carries a common freshness contract:
 `freshness: { source, asOf, fetchedAt, ageDays, freshnessStatus, warnings }`.
-`richgo_search_stock` also re-ranks results so exact-name matches and six-digit
+`ipac_search_stock` also re-ranks results so exact-name matches and six-digit
 main listings come before ETFs and preferred shares.
 
 ## 1.3.0: 통합 게이트웨이 (한국·미국 주식 MCP를 하나로)
@@ -94,7 +88,7 @@ ipac-mcp 하나만 등록하면 아래 MCP 서버들이 함께 붙습니다. ipa
 
 | 접두어 | 데이터 | 실제 실행되는 MCP | 필요한 키 (모두 무료) |
 | --- | --- | --- | --- |
-| `richgo_` | 불리자 점수·랭킹·시장 | 이 저장소 | 없음 |
+| `ipac_` | IPAC 점수·랭킹·시장 | 이 저장소 | 없음 |
 | `dart_` | 금융감독원 공시·재무·배당·최대주주 (87개 중 21개 기본 노출) | [opendart-mcp-server](https://github.com/gyeongmin100/Open-Dart-Plugin) 1.4.12 | `DART_API_KEY` |
 | `krx_` | KRX 일별 시세, PER/PBR, 시가총액, 투자자별 거래대금, ETF | [pykrx-mcp](https://github.com/sharebook-kr/pykrx-mcp) 0.1.3 | 없음 |
 | `kis_` | 한국투자증권 현재가·호가·차트·잔고, 공모주 일정 (주문 기능 없음) | [kstock-mcp](https://github.com/ez2sarang/kstock-mcp) 0.1.0 | `KIS_APP_KEY`+`KIS_APP_SECRET` 또는 `DART_API_KEY` |
@@ -102,7 +96,7 @@ ipac-mcp 하나만 등록하면 아래 MCP 서버들이 함께 붙습니다. ipa
 | `us_` | 미국 주식 시세·재무·뉴스 등 100여 개 API | Alpha Vantage [av-mcp](https://mcp.alphavantage.co) 0.3.1 | `ALPHA_VANTAGE_API_KEY` |
 | `ecos_` | 한국은행 기준금리·환율·물가·100대 지표 | 이 저장소에 직접 구현 | `ECOS_API_KEY` |
 
-- **키가 있는 소스만 켜집니다.** 키 없이 설치해도 불리자, KRX, HOLD!는 바로 동작합니다.
+- **키가 있는 소스만 켜집니다.** 키 없이 설치해도 IPAC, KRX, HOLD!는 바로 동작합니다.
 - **따로 설치할 것이 없습니다.** dart/krx/kis/us는 Python MCP라서 uv로 실행되는데, uv가 없으면 처음 실행할 때 공식 uv(버전 고정, SHA-256 확인)를 자동으로 내려받습니다. 처음 한 번은 1~2분 걸리고, 그동안 도구가 차례로 나타납니다. `npx -y ipac-mcp setup`을 미리 실행하면 첫 대화가 빨라집니다.
 - **키는 그 키를 쓰는 서버에만 전달됩니다.** 예를 들어 KIS 시크릿은 kstock-mcp에만 가고 pykrx에는 가지 않습니다.
 - HOLD!는 원격 서버라 질문한 종목·보유자 이름이 whohold.com으로 전송됩니다. 원치 않으면 `RFMCP_DISABLE=hold`.
@@ -116,7 +110,7 @@ Glama에 올라온 "Korean Finance MCP"는 설치할 수 있는 패키지가 없
 ```json
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "npx",
       "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
@@ -157,7 +151,7 @@ Glama에 올라온 "Korean Finance MCP"는 설치할 수 있는 패키지가 없
 
 ### 이렇게 물어보세요
 
-- `삼성전자를 불리자 점수, DART 재무, KRX 밸류에이션, 국민연금 지분까지 합쳐서 분석해줘`
+- `삼성전자를 IPAC 점수, DART 재무, KRX 밸류에이션, 국민연금 지분까지 합쳐서 분석해줘`
 - `최근 일주일 셀트리온 공시 요약해줘`
 - `이번 주 국민연금이 판 종목 보여줘`
 - `다음 달 공모주 일정과 균등배정 예상 알려줘`
@@ -172,7 +166,7 @@ Glama에 올라온 "Korean Finance MCP"는 설치할 수 있는 패키지가 없
 
 ## Update an existing install
 
-Bulliza moved off `finance.richgo.ai`. If this MCP is already cloned locally:
+IPAC moved off `finance.richgo.ai`. If this MCP is already cloned locally:
 
 ```bash
 cd /path/to/ipac-mcp
@@ -191,7 +185,7 @@ To always pick up the latest GitHub commit on restart:
 ```json
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "npx",
       "args": ["-y", "github:reallygood83/ipac-mcp"]
     }
@@ -199,7 +193,7 @@ To always pick up the latest GitHub commit on restart:
 }
 ```
 
-Then ask `이 MCP 최신이야?` so the client calls `richgo_health`.
+Then ask `이 MCP 최신이야?` so the client calls `ipac_health`.
 
 ## Install
 
@@ -211,7 +205,7 @@ repo directly:
 ```json
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "npx",
       "args": ["-y", "github:reallygood83/ipac-mcp"]
     }
@@ -222,7 +216,7 @@ repo directly:
 Restart your MCP client, then ask naturally:
 
 ```text
-셀트리온 리치고 데이터로 분석해줘
+셀트리온 IPAC 데이터로 분석해줘
 ```
 
 ### Developer install
@@ -245,7 +239,7 @@ npm start
 ```json
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "node",
       "args": ["/absolute/path/to/ipac-mcp/dist/index.js"]
     }
@@ -257,19 +251,19 @@ npm start
 
 You do not need to know the MCP tool names. Ask naturally:
 
-- `아이티센글로벌 리치고 데이터로 분석해줘`
+- `아이티센글로벌 IPAC 데이터로 분석해줘`
 - `/rf 셀트리온 분석해줘`
-- `삼성전자와 SK하이닉스 리치고 상세 지표 비교해줘`
-- `리치고 저평가 total 상위 10개 보여줘`
+- `삼성전자와 SK하이닉스 IPAC 상세 지표 비교해줘`
+- `IPAC 저평가 total 상위 10개 보여줘`
 - `주식 랭킹 상위 종목을 요약해줘`
-- `리치고 시작페이지에 새로 생긴 시장 현황 데이터를 요약해줘`
+- `IPAC 시작페이지에 새로 생긴 시장 현황 데이터를 요약해줘`
 - `한국 수출 데이터 기준으로 섹터와 관련 종목을 뽑아줘`
-- `외국인과 기관 수급 흐름을 리치고 시장 데이터로 보여줘`
-- `리치고 컨센서스 기준으로 오늘 투자 매력 높은 종목 10개 뽑아줘`
+- `외국인과 기관 수급 흐름을 IPAC 시장 데이터로 보여줘`
+- `IPAC 컨센서스 기준으로 오늘 투자 매력 높은 종목 10개 뽑아줘`
 - `500만원 중립형 포트폴리오 만들어줘`
-- `초보자용 리치고 포트폴리오 마법사 시작해줘`
+- `초보자용 IPAC 포트폴리오 마법사 시작해줘`
 - `나는 잘 모르니까 질문하면서 300만원 투자 전략 만들어줘`
-- `오늘 리치고 기준으로 뭐가 제일 좋아?`
+- `오늘 IPAC 기준으로 뭐가 제일 좋아?`
 - `1000만원이면 몇 종목을 몇 주씩 사면 좋을까?`
 - `이 결과를 내 Obsidian 볼트에 보고서로 저장해줘`
 
@@ -280,19 +274,19 @@ intended natural-language routes:
 
 | User says | Preferred tool | What happens |
 | --- | --- | --- |
-| `삼성전자 분석해줘`, `005930 리치고로 봐줘` | `richgo_analyze_stock` | Resolves the stock and returns compact Richgo detail. |
-| `저평가 상위 10개`, `주식 랭킹 보여줘` | `richgo_get_undervalued` / `richgo_get_rankings` | Returns the requested screen. |
-| `수출 데이터로 투자 전략`, `한국 수출 데이터 보여줘` | `richgo_get_exports_overview` / `richgo_get_exports_nations` | Returns export/import/trade-balance history and sector-stock export mappings. |
-| `시장 현황`, `시장 위험도`, `계절성`, `수급 흐름` | `richgo_get_market_dashboard` / market-specific tools | Returns the refreshed Richgo start/market page data bundle or focused market series. |
-| `오늘 투자 매력 높은 종목`, `뭐가 좋아?`, `컨센서스 픽` | `richgo_get_consensus_picks` | Combines scores, undervaluation, gap, and AI ranking into one candidate list. |
-| `500만원 포트폴리오`, `몇 주씩 살까?`, `예산으로 전략 짜줘` | `richgo_build_portfolio` | Builds an integer-share portfolio with cash balance and risks. |
-| `초보자용`, `질문하면서 도와줘`, `마법사 시작` | `richgo_guided_portfolio` | Uses form elicitation when supported, then builds the portfolio. |
-| `Obsidian에 저장`, `볼트에 보고서로 저장` | `richgo_save_obsidian_report` | Saves only when a vault path is provided or configured privately. |
+| `삼성전자 분석해줘`, `005930 IPAC로 봐줘` | `ipac_analyze_stock` | Resolves the stock and returns compact IPAC detail. |
+| `저평가 상위 10개`, `주식 랭킹 보여줘` | `ipac_get_undervalued` / `ipac_get_rankings` | Returns the requested screen. |
+| `수출 데이터로 투자 전략`, `한국 수출 데이터 보여줘` | `ipac_get_exports_overview` / `ipac_get_exports_nations` | Returns export/import/trade-balance history and sector-stock export mappings. |
+| `시장 현황`, `시장 위험도`, `계절성`, `수급 흐름` | `ipac_get_market_dashboard` / market-specific tools | Returns the refreshed IPAC start/market page data bundle or focused market series. |
+| `오늘 투자 매력 높은 종목`, `뭐가 좋아?`, `컨센서스 픽` | `ipac_get_consensus_picks` | Combines scores, undervaluation, gap, and AI ranking into one candidate list. |
+| `500만원 포트폴리오`, `몇 주씩 살까?`, `예산으로 전략 짜줘` | `ipac_build_portfolio` | Builds an integer-share portfolio with cash balance and risks. |
+| `초보자용`, `질문하면서 도와줘`, `마법사 시작` | `ipac_guided_portfolio` | Uses form elicitation when supported, then builds the portfolio. |
+| `Obsidian에 저장`, `볼트에 보고서로 저장` | `ipac_save_obsidian_report` | Saves only when a vault path is provided or configured privately. |
 
 ### Market ticker freshness
 
-`richgo_get_market_ticker` and the ticker section inside
-`richgo_get_market_dashboard` add a `freshness` object. Check it before writing
+`ipac_get_market_ticker` and the ticker section inside
+`ipac_get_market_dashboard` add a `freshness` object. Check it before writing
 KOSPI/KOSDAQ values as "current" market levels.
 
 - `status: "verify_before_current_use"` means the Korean index ticker date is
@@ -321,7 +315,7 @@ After that, use prompts like:
 
 The `/rf` command is tuned to produce data-backed Korean reports, not just a
 metric dump. It should connect revenue, profitability, cash flow, financial
-safety, valuation, and Richgo percentile signals into a concrete story that is
+safety, valuation, and IPAC percentile signals into a concrete story that is
 easy to understand.
 
 ## Portfolio and Obsidian reports
@@ -332,7 +326,7 @@ keeps the published MCP reusable for other users.
 Recommended natural-language flow:
 
 ```text
-초보자용 리치고 포트폴리오 마법사 시작해줘
+초보자용 IPAC 포트폴리오 마법사 시작해줘
 ```
 
 If your MCP client supports form elicitation, the server asks for budget, risk
@@ -350,7 +344,7 @@ To save Obsidian reports, either pass `vaultPath` in the tool call:
   "budget": 5000000,
   "riskProfile": "balanced",
   "vaultPath": "/absolute/path/to/your/vault",
-  "noteDir": "Richgo"
+  "noteDir": "IPAC"
 }
 ```
 
@@ -364,7 +358,7 @@ Do not commit personal vault paths to this repository.
 
 ## Optional login (your own cookie)
 
-Public tools work without login. If you have your own Bulliza / PRO session and
+Public tools work without login. If you have your own IPAC / PRO session and
 want the server to call APIs as you, add **your** cookie on **your** machine.
 This project never ships a cookie, and it does not bypass login or payment.
 
@@ -406,7 +400,7 @@ the placeholder path. Do not copy a real cookie into the example file.
 ```json
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "npx",
       "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
@@ -423,7 +417,7 @@ Or set a raw header in env (still local only):
 export RICHGO_COOKIE='name=value; other=value'
 ```
 
-Restart the MCP client. Ask `이 MCP 로그인됐어?` so `richgo_health` can confirm
+Restart the MCP client. Ask `이 MCP 로그인됐어?` so `ipac_health` can confirm
 a cookie file is configured. It reports names/role hints only, never cookie
 values.
 
@@ -432,5 +426,5 @@ replace the local file. Never publish that file to GitHub.
 
 ## Disclaimer
 
-Bulliza data is informational only and is not investment advice. Final
+IPAC data (sourced from bulliza.com public endpoints) is informational only and is not investment advice. Final
 investment decisions and responsibility belong to the user.

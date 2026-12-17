@@ -55,6 +55,6 @@ export async function runSetup({ quiet = false } = {}) {
     ["ECOS_API_KEY", "한국은행 금리·환율·물가 (ecos_)"],
   ];
   for (const [key, label] of keys) log(`  ${process.env[key]?.trim() ? "✓" : "·"} ${key.padEnd(22)} ${label}`);
-  log("  키 없이도 불리자(richgo_), KRX(krx_), HOLD!(hold_)는 동작합니다.");
+  log("  키 없이도 IPAC(ipac_), KRX(krx_), HOLD!(hold_)는 동작합니다.");
   return failed === 0 ? 0 : 1;
 }

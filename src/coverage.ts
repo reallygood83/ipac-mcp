@@ -9,10 +9,10 @@ import {
   softGet,
   summarizeStockDetail,
   type Freshness,
-  type RichgoResponse,
+  type IPACResponse,
 } from "./richgo.js";
 
-export type FreshResult = RichgoResponse & { freshness: Freshness };
+export type FreshResult = IPACResponse & { freshness: Freshness };
 
 type ScreenRow = Record<string, any>;
 
@@ -54,7 +54,7 @@ export async function getSignals({
   const freshness = buildFreshness(alerts.url, asOf);
   if (freshness.ageDays !== undefined && freshness.ageDays > staleAfterDays) {
     freshness.warnings.push(
-      `Latest export alert (${asOf}) is ${freshness.ageDays} days old, over the ${staleAfterDays}-day threshold. Bulliza export signals look stale.`,
+      `Latest export alert (${asOf}) is ${freshness.ageDays} days old, over the ${staleAfterDays}-day threshold. IPAC export signals look stale.`,
     );
     if (freshness.freshnessStatus === "fresh" || freshness.freshnessStatus === "recent") {
       freshness.freshnessStatus = "stale";
@@ -265,7 +265,7 @@ export async function getInvestmentMap({
     fetchedAt: response.fetchedAt,
     freshness: buildFreshness(response.url, typeof data?.updatedAt === "string" ? data.updatedAt : undefined),
     data: {
-      note: "Bulliza has no dedicated public investment-map API; this view aggregates /api/lab/rankings-board by sector (gap = 저평가 괴리율).",
+      note: "IPAC has no dedicated public investment-map API; this view aggregates /api/lab/rankings-board by sector (gap = 저평가 괴리율).",
       market,
       universeSize: data?.universeSize,
       totalRows: rows.length,

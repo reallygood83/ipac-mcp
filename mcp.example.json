@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "npx",
       "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
