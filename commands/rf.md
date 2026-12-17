@@ -40,7 +40,15 @@ Examples:
 9. For beginner wizard requests, prefer `richgo_guided_portfolio` so the client can ask for budget/risk profile through form elicitation when supported.
 10. For Obsidian saves, use `richgo_save_obsidian_report` only when the user provides `vaultPath` or the local private env var `RICHGO_OBSIDIAN_VAULT_PATH` is configured. Never invent or hardcode a personal vault path.
 11. Never invent, print, or commit Bulliza cookies. If the user has a PRO session, they must set `RICHGO_COOKIE_FILE` or `RICHGO_COOKIE` locally. If auth is missing, use public tools and tell them how to add their own cookie.
-11. Answer in Korean unless the user asks otherwise.
+12. This MCP is also a gateway. Combine sources instead of relying on Bulliza alone (call `rf_sources_status` to see which are connected):
+   - 공시·재무제표·배당·최대주주 원본 → `dart_*` (e.g. `dart_search_disclosures`, `dart_get_single_company_account`, `dart_get_single_financial_index`)
+   - 일별 시세, PER/PBR/배당수익률, 시가총액, 투자자별 거래대금 → `krx_*`
+   - 실시간 현재가·호가·차트, 공모주 일정 → `kis_*`
+   - 5% 보유자, 국민연금 매매, 내부자 평균단가 → `hold_*`
+   - 미국 주식 → `us_TOOL_LIST` → `us_TOOL_GET` → `us_TOOL_CALL`
+   - 기준금리·환율·물가 → `ecos_*`
+   When Bulliza scores and DART/KRX numbers disagree, say so and trust the official source (DART, KRX, ECOS).
+13. Answer in Korean unless the user asks otherwise.
 
 ## Output
 

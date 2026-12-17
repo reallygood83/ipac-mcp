@@ -42,6 +42,8 @@ ranking, undervaluation, market dashboard, and Korea export-data screens.
 - `richgo_save_obsidian_report`: save a generated portfolio report to a user-provided Obsidian vault path.
 - `richgo_guided_portfolio`: beginner-friendly portfolio wizard that uses MCP form elicitation when the client supports it.
 - `richgo_service_catalog`: list exposed services.
+- `rf_sources_status`: connection status of every data source in the gateway (see 1.3.0 below).
+- `ecos_get_indicator`, `ecos_key_statistics`, `ecos_list_tables`, `ecos_list_items`, `ecos_get_series`: Bank of Korea ECOS macro data.
 
 ### New in 1.2.0
 
@@ -60,6 +62,90 @@ Every raw-data tool response now carries a common freshness contract:
 `freshness: { source, asOf, fetchedAt, ageDays, freshnessStatus, warnings }`.
 `richgo_search_stock` also re-ranks results so exact-name matches and six-digit
 main listings come before ETFs and preferred shares.
+
+## 1.3.0: 통합 게이트웨이 (한국·미국 주식 MCP를 하나로)
+
+rfmcp 하나만 등록하면 아래 MCP 서버들이 함께 붙습니다. rfmcp가 각 서버를
+자식 프로세스(또는 원격 주소)로 띄우고, 그 도구에 접두어를 붙여 그대로
+중계합니다. 다른 프로젝트의 코드를 복사하지 않고, 버전을 고정해서 실행합니다.
+
+| 접두어 | 데이터 | 실제 실행되는 MCP | 필요한 키 (모두 무료) |
+| --- | --- | --- | --- |
+| `richgo_` | 불리자 점수·랭킹·시장 | 이 저장소 | 없음 |
+| `dart_` | 금융감독원 공시·재무·배당·최대주주 (87개 중 21개 기본 노출) | [opendart-mcp-server](https://github.com/gyeongmin100/Open-Dart-Plugin) 1.4.12 | `DART_API_KEY` |
+| `krx_` | KRX 일별 시세, PER/PBR, 시가총액, 투자자별 거래대금, ETF | [pykrx-mcp](https://github.com/sharebook-kr/pykrx-mcp) 0.1.3 | 없음 |
+| `kis_` | 한국투자증권 현재가·호가·차트·잔고, 공모주 일정 (주문 기능 없음) | [kstock-mcp](https://github.com/ez2sarang/kstock-mcp) 0.1.0 | `KIS_APP_KEY`+`KIS_APP_SECRET` 또는 `DART_API_KEY` |
+| `hold_` | 5% 대량보유, 국민연금 매매, 내부자 평균단가 | [HOLD!](https://github.com/oon4am-eng/hold-mcp) 원격 서버 `whohold.com/mcp` | 없음 |
+| `us_` | 미국 주식 시세·재무·뉴스 등 100여 개 API | Alpha Vantage [av-mcp](https://mcp.alphavantage.co) 0.3.1 | `ALPHA_VANTAGE_API_KEY` |
+| `ecos_` | 한국은행 기준금리·환율·물가·100대 지표 | 이 저장소에 직접 구현 | `ECOS_API_KEY` |
+
+- **키가 있는 소스만 켜집니다.** 키 없이 설치해도 불리자, KRX, HOLD!는 바로 동작합니다.
+- **[uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요합니다.** dart/krx/kis/us는 Python MCP라서 `uvx`로 실행됩니다. 처음 한 번은 패키지를 내려받느라 30초~1분 걸리고, 그동안 도구가 차례로 나타납니다.
+- **키는 그 키를 쓰는 서버에만 전달됩니다.** 예를 들어 KIS 시크릿은 kstock-mcp에만 가고 pykrx에는 가지 않습니다.
+- HOLD!는 원격 서버라 질문한 종목·보유자 이름이 whohold.com으로 전송됩니다. 원치 않으면 `RFMCP_DISABLE=hold`.
+- 무엇이 연결됐는지는 `이 MCP 데이터 소스 상태 보여줘`라고 물으면 `rf_sources_status`가 알려 줍니다.
+
+Alpha Vantage 도구는 `us_TOOL_LIST`(API 목록) → `us_TOOL_GET`(사용법) → `us_TOOL_CALL`(실행) 순서로 씁니다.
+Glama에 올라온 "Korean Finance MCP"는 설치할 수 있는 패키지가 없어 붙이지 않았고, 그중 한국은행 ECOS 부분을 `ecos_*` 도구로 직접 넣었습니다.
+
+### 설정 예시
+
+```json
+{
+  "mcpServers": {
+    "richgo-finance": {
+      "command": "npx",
+      "args": ["-y", "github:reallygood83/rfmcp"],
+      "env": {
+        "DART_API_KEY": "발급받은-DART-키",
+        "KIS_ENV": "paper",
+        "KIS_APP_KEY": "발급받은-앱키",
+        "KIS_APP_SECRET": "발급받은-시크릿",
+        "ALPHA_VANTAGE_API_KEY": "발급받은-키",
+        "ECOS_API_KEY": "발급받은-키"
+      }
+    }
+  }
+}
+```
+
+### 게이트웨이 옵션
+
+| 환경변수 | 의미 |
+| --- | --- |
+| `RFMCP_DISABLE` | 끌 소스 목록. 예: `hold,us` |
+| `RFMCP_DART_TOOLS=all` | OpenDART 도구 87개 전부 노출 (엑셀 파일을 쓰는 `dart_create_financial_workbook` 포함) |
+| `RFMCP_UPSTREAMS_FILE` | 내 MCP 서버를 더 붙일 JSON 파일 경로 (아래 형식) |
+| `RFMCP_STARTUP_WAIT_MS` | 시작할 때 다른 MCP를 기다리는 시간 (기본 8000) |
+| `RFMCP_UPSTREAM_TIMEOUT_MS` / `RFMCP_UPSTREAM_CALL_TIMEOUT_MS` | 연결/호출 제한 시간 |
+
+```json
+[
+  {
+    "id": "mytool",
+    "prefix": "my",
+    "label": "내 MCP",
+    "transport": { "type": "stdio", "command": "uvx", "args": ["some-mcp==1.0.0"] },
+    "envKeys": ["SOME_API_KEY"],
+    "requiresAnyEnv": ["SOME_API_KEY"]
+  }
+]
+```
+
+### 이렇게 물어보세요
+
+- `삼성전자를 불리자 점수, DART 재무, KRX 밸류에이션, 국민연금 지분까지 합쳐서 분석해줘`
+- `최근 일주일 셀트리온 공시 요약해줘`
+- `이번 주 국민연금이 판 종목 보여줘`
+- `다음 달 공모주 일정과 균등배정 예상 알려줘`
+- `엔비디아 최근 실적과 주가 흐름 보여줘`
+- `기준금리와 원/달러 환율 최근 2년 추이 보여줘`
+
+### 직접 확인한 것과 못 한 것
+
+- 확인함: opendart·pykrx·kstock·av-mcp를 실제로 띄워 도구 목록을 받고, 테스트용 서버로 호출 중계·입력 검사·키 격리를 자동 테스트로 확인 (`npm test`).
+- 확인함: pykrx-mcp 0.1.3과 av-mcp 0.3.1은 Python `mcp` 2.x와 호환되지 않아 그대로 설치하면 실행이 안 됩니다. 이 게이트웨이는 `--with "mcp<2"`로 고정해서 실행합니다.
+- 못 함: 개발 환경의 네트워크 제한으로 실제 키를 넣은 DART/KIS/Alpha Vantage/ECOS 호출과 whohold.com 연결은 시험하지 못했습니다. ECOS의 기준금리·환율·물가 통계 코드도 실제 응답으로 확인이 필요합니다.
 
 ## Update an existing install
 

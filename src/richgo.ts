@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-export const MCP_VERSION = "1.2.0";
+export const MCP_VERSION = "1.3.0";
 export const SITE_URL = "https://bulliza.com";
 const LEGACY_BASE_URL = "https://finance.richgo.ai";
 const ALIAS_SITE_URL = "https://bulliza.richgo.ai";

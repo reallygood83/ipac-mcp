@@ -36,11 +36,21 @@ import {
   getSmartMoney,
 } from "./coverage.js";
 import { auditSurface, getDailyBrief } from "./brief.js";
+import { ECOS_PRESETS, getEcosIndicator, getEcosKeyStatistics, getEcosSeries, listEcosItems, listEcosTables } from "./ecos.js";
+import { Gateway } from "./gateway.js";
 
-const server = new McpServer({
-  name: "richgo-finance-mcp",
-  version: MCP_VERSION,
-});
+const server = new McpServer(
+  {
+    name: "richgo-finance-mcp",
+    version: MCP_VERSION,
+  },
+  {
+    // Relayed tools register one by one; send one list_changed for the batch.
+    debouncedNotificationMethods: ["notifications/tools/list_changed"],
+  },
+);
+
+const gateway = new Gateway(server);
 
 function jsonText(value: unknown) {
   return {
@@ -879,9 +889,113 @@ server.registerTool(
   },
 );
 
+server.registerTool(
+  "rf_sources_status",
+  {
+    title: "통합 데이터 소스 연결 상태",
+    description:
+      "이 MCP에 연결된 모든 데이터 소스(불리자, OpenDART, KRX, 한국투자증권, HOLD!, Alpha Vantage, 한국은행 ECOS)의 연결 상태, 노출된 도구, 꺼진 이유와 키 발급 방법을 보여줍니다. '어떤 데이터 쓸 수 있어?', '왜 DART 도구가 없어?', '연결 확인' 같은 질문에 사용하세요.",
+    inputSchema: z.object({}),
+  },
+  async () =>
+    jsonText({
+      version: MCP_VERSION,
+      native: [
+        { id: "bulliza", label: "불리자(리치고) 공개 데이터", status: "connected", toolPrefix: "richgo_" },
+        {
+          id: "ecos",
+          label: "한국은행 ECOS (금리·환율·물가)",
+          status: process.env.ECOS_API_KEY?.trim() ? "connected" : "disabled",
+          toolPrefix: "ecos_",
+          keyHelp: process.env.ECOS_API_KEY?.trim()
+            ? undefined
+            : "무료 키: https://ecos.bok.or.kr/api/ → 인증키 신청. ECOS_API_KEY로 설정.",
+        },
+      ],
+      ...gateway.status(),
+      routingHint:
+        "종목 하나를 깊게 볼 때: richgo_analyze_stock(불리자 점수) + dart_*(공시·재무 원본) + krx_*(시세·PER/PBR) + hold_*(지분·국민연금). 미국 주식: us_TOOL_LIST → us_TOOL_GET → us_TOOL_CALL. 거시: ecos_*.",
+    }),
+);
+
+const ecosPresetNames = Object.keys(ECOS_PRESETS) as [keyof typeof ECOS_PRESETS, ...(keyof typeof ECOS_PRESETS)[]];
+
+server.registerTool(
+  "ecos_get_indicator",
+  {
+    title: "한국은행 주요 지표 (기준금리·환율·물가)",
+    description:
+      "한국은행 ECOS에서 기준금리(base_rate), 원/달러 환율(usd_krw), 소비자물가지수(cpi) 시계열을 가져옵니다. 기간을 비우면 최근 2년(환율은 90일). ECOS_API_KEY 필요.",
+    inputSchema: z.object({
+      indicator: z.enum(ecosPresetNames).describe("base_rate | usd_krw | cpi"),
+      start: z.string().optional().describe("월: YYYYMM, 일: YYYYMMDD. 비우면 기본 기간."),
+      end: z.string().optional(),
+    }),
+  },
+  async ({ indicator, start, end }) => jsonText(withNotice(await getEcosIndicator(indicator, start, end))),
+);
+
+server.registerTool(
+  "ecos_key_statistics",
+  {
+    title: "한국은행 100대 통계지표",
+    description:
+      "한국은행 ECOS의 100대 핵심 통계(금리, 환율, 물가, 성장률, 고용, 통화량 등) 최신값을 한 번에 가져옵니다. keyword로 거를 수 있습니다(예: '금리', '환율'). ECOS_API_KEY 필요.",
+    inputSchema: z.object({ keyword: z.string().optional() }),
+  },
+  async ({ keyword }) => jsonText(withNotice(await getEcosKeyStatistics(keyword))),
+);
+
+server.registerTool(
+  "ecos_list_tables",
+  {
+    title: "ECOS 통계표 검색",
+    description: "ECOS 통계표 코드를 이름으로 찾습니다(예: '국고채', '수출', 'GDP'). 찾은 statCode는 ecos_list_items, ecos_get_series에 씁니다.",
+    inputSchema: z.object({ keyword: z.string().optional() }),
+  },
+  async ({ keyword }) => jsonText(await listEcosTables(keyword)),
+);
+
+server.registerTool(
+  "ecos_list_items",
+  {
+    title: "ECOS 통계표의 세부항목",
+    description: "통계표(statCode)의 항목 코드와 주기(cycle), 제공 기간을 보여줍니다. ecos_get_series 호출 전에 itemCode를 확인할 때 사용.",
+    inputSchema: z.object({ statCode: z.string().min(1) }),
+  },
+  async ({ statCode }) => jsonText(await listEcosItems(statCode)),
+);
+
+server.registerTool(
+  "ecos_get_series",
+  {
+    title: "ECOS 시계열 조회",
+    description:
+      "ECOS 통계표 하나의 시계열을 가져옵니다. cycle: A(연) Q(분기) M(월) D(일). 기간 형식: A=YYYY, Q=YYYYQn, M=YYYYMM, D=YYYYMMDD. items에는 항목코드를 순서대로.",
+    inputSchema: z.object({
+      statCode: z.string().min(1),
+      cycle: z.enum(["A", "S", "Q", "M", "SM", "D"]),
+      start: z.string().optional(),
+      end: z.string().optional(),
+      items: z.array(z.string()).max(4).default([]),
+      limit: z.number().int().min(1).max(100000).default(1000),
+    }),
+  },
+  async (args) => jsonText(withNotice(await getEcosSeries(args))),
+);
+
 async function main() {
+  // Give already-cached upstreams a moment so their tools are in the first
+  // tools/list; slower ones (first uvx download) arrive via list_changed.
+  await gateway.start(Number(process.env.RFMCP_STARTUP_WAIT_MS ?? 8000));
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  const shutdown = () => {
+    void gateway.close().finally(() => process.exit(0));
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+  process.stdin.on("end", shutdown);
 }
 
 main().catch((error) => {
