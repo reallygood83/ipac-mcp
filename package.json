@@ -39,13 +39,13 @@
   ],
   "author": "reallygood83",
   "license": "MIT",
-  "homepage": "https://github.com/reallygood83/rfmcp#readme",
+  "homepage": "https://github.com/reallygood83/ipac-mcp#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/reallygood83/rfmcp.git"
+    "url": "git+https://github.com/reallygood83/ipac-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/reallygood83/rfmcp/issues"
+    "url": "https://github.com/reallygood83/ipac-mcp/issues"
   },
   "engines": {
     "node": ">=20"

@@ -13,6 +13,11 @@ ranking, undervaluation, market dashboard, and Korea export-data screens.
 > This project only calls public Bulliza endpoints by default. It does
 > not bypass authentication or scrape private account data.
 
+> **저장소 이름이 `rfmcp`에서 `ipac-mcp`로 바뀌었습니다.** GitHub가 옛 주소를
+> 새 주소로 자동 연결하므로 기존 설정(`github:reallygood83/rfmcp`)도 계속 동작하지만,
+> 새 주소로 바꿔 두기를 권합니다. 환경변수 이름(`RFMCP_*`)과 MCP 서버 이름
+> (`richgo-finance`)은 기존 설정이 깨지지 않도록 그대로 둡니다.
+
 ## Tools
 
 - `richgo_search_stock`: search by Korean stock name or ticker.
@@ -65,7 +70,7 @@ main listings come before ETFs and preferred shares.
 
 ## 1.3.0: 통합 게이트웨이 (한국·미국 주식 MCP를 하나로)
 
-rfmcp 하나만 등록하면 아래 MCP 서버들이 함께 붙습니다. rfmcp가 각 서버를
+ipac-mcp 하나만 등록하면 아래 MCP 서버들이 함께 붙습니다. ipac-mcp가 각 서버를
 자식 프로세스(또는 원격 주소)로 띄우고, 그 도구에 접두어를 붙여 그대로
 중계합니다. 다른 프로젝트의 코드를 복사하지 않고, 버전을 고정해서 실행합니다.
 
@@ -95,7 +100,7 @@ Glama에 올라온 "Korean Finance MCP"는 설치할 수 있는 패키지가 없
   "mcpServers": {
     "richgo-finance": {
       "command": "npx",
-      "args": ["-y", "github:reallygood83/rfmcp"],
+      "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
         "DART_API_KEY": "발급받은-DART-키",
         "KIS_ENV": "paper",
@@ -152,7 +157,7 @@ Glama에 올라온 "Korean Finance MCP"는 설치할 수 있는 패키지가 없
 Bulliza moved off `finance.richgo.ai`. If this MCP is already cloned locally:
 
 ```bash
-cd /path/to/rfmcp
+cd /path/to/ipac-mcp
 npm run update
 ```
 
@@ -170,7 +175,7 @@ To always pick up the latest GitHub commit on restart:
   "mcpServers": {
     "richgo-finance": {
       "command": "npx",
-      "args": ["-y", "github:reallygood83/rfmcp"]
+      "args": ["-y", "github:reallygood83/ipac-mcp"]
     }
   }
 }
@@ -190,7 +195,7 @@ repo directly:
   "mcpServers": {
     "richgo-finance": {
       "command": "npx",
-      "args": ["-y", "github:reallygood83/rfmcp"]
+      "args": ["-y", "github:reallygood83/ipac-mcp"]
     }
   }
 }
@@ -205,8 +210,8 @@ Restart your MCP client, then ask naturally:
 ### Developer install
 
 ```bash
-git clone https://github.com/reallygood83/rfmcp.git
-cd rfmcp
+git clone https://github.com/reallygood83/ipac-mcp.git
+cd ipac-mcp
 npm install
 npm run build
 ```
@@ -224,7 +229,7 @@ npm start
   "mcpServers": {
     "richgo-finance": {
       "command": "node",
-      "args": ["/absolute/path/to/rfmcp/dist/index.js"]
+      "args": ["/absolute/path/to/ipac-mcp/dist/index.js"]
     }
   }
 }
@@ -385,7 +390,7 @@ the placeholder path. Do not copy a real cookie into the example file.
   "mcpServers": {
     "richgo-finance": {
       "command": "npx",
-      "args": ["-y", "github:reallygood83/rfmcp"],
+      "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
         "RICHGO_COOKIE_FILE": "/absolute/path/to/your/bulliza-cookies.json"
       }

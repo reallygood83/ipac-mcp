@@ -2,7 +2,7 @@
   "mcpServers": {
     "richgo-finance": {
       "command": "npx",
-      "args": ["-y", "github:reallygood83/rfmcp"],
+      "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
         "DART_API_KEY": "your-opendart-key",
         "KIS_ENV": "paper",

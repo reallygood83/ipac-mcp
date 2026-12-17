@@ -114,7 +114,7 @@ export const serviceCatalog = {
   site: SITE_URL,
   migratedFrom: LEGACY_BASE_URL,
   update:
-    "Already installed? In the clone run `npm run update`, then restart the MCP client. Cursor config can also use npx github:reallygood83/rfmcp so a restart picks up the latest commit.",
+    "Already installed? In the clone run `npm run update`, then restart the MCP client. Cursor config can also use npx github:reallygood83/ipac-mcp so a restart picks up the latest commit.",
   disclaimer:
     "Bulliza (formerly Richgo Finance) data is informational only and is not investment advice. Final investment decisions and responsibility belong to the user.",
   publicServices: [
