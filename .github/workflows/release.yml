@@ -1,0 +1,51 @@
+# One tag, every channel:
+#   git tag v1.3.0 && git push origin v1.3.0
+# -> tests -> GitHub Release with ipac-mcp-<version>.mcpb (Claude Desktop one-click)
+#          -> npm publish (only if the NPM_TOKEN secret is set)
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Tag must match package.json and manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          man="$(node -p "require('./manifest.json').version")"
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$man" ]; then
+            echo "tag $tag, package.json $pkg, manifest.json $man must match" >&2
+            exit 1
+          fi
+      - run: npm run check
+      - run: npm test
+      - run: npm run pack:mcpb
+      - run: mv build/ipac-mcp.mcpb "build/ipac-mcp-${GITHUB_REF_NAME#v}.mcpb"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/*.mcpb \
+            --title "ipac-mcp $GITHUB_REF_NAME" \
+            --notes "Claude Desktop: 아래 .mcpb 파일을 내려받아 더블클릭 → 설정에서 API 키 입력. 자세한 방법: docs/STUDENT_GUIDE.md"
+      - name: npm publish
+        if: ${{ env.NPM_TOKEN != '' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ env.NPM_TOKEN }}
+        run: npm publish --access public

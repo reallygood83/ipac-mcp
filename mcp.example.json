@@ -1,10 +1,15 @@
 {
   "mcpServers": {
-    "richgo-finance": {
+    "ipac": {
       "command": "npx",
-      "args": ["-y", "github:reallygood83/rfmcp"],
+      "args": ["-y", "github:reallygood83/ipac-mcp"],
       "env": {
-        "RICHGO_COOKIE_FILE": "/absolute/path/to/your/bulliza-cookies.json"
+        "DART_API_KEY": "your-opendart-key",
+        "KIS_ENV": "paper",
+        "KIS_APP_KEY": "your-kis-app-key",
+        "KIS_APP_SECRET": "your-kis-app-secret",
+        "ALPHA_VANTAGE_API_KEY": "your-alpha-vantage-key",
+        "ECOS_API_KEY": "your-ecos-key"
       }
     }
   }

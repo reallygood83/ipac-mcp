@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-export const MCP_VERSION = "1.2.0";
+export const MCP_VERSION = "1.3.0";
 export const SITE_URL = "https://bulliza.com";
 const LEGACY_BASE_URL = "https://finance.richgo.ai";
 const ALIAS_SITE_URL = "https://bulliza.richgo.ai";
 const BASE_URL = process.env.RICHGO_BASE_URL ?? SITE_URL;
 const DEFAULT_TIMEOUT_MS = Number(process.env.RICHGO_TIMEOUT_MS ?? 15000);
-const DEFAULT_OBSIDIAN_SUBDIR = "Richgo";
+const DEFAULT_OBSIDIAN_SUBDIR = "IPAC";
 const ALLOWED_ORIGINS = new Set([
   SITE_URL,
   ALIAS_SITE_URL,
@@ -30,7 +30,7 @@ export type StockSearchResult = {
   market: string;
 };
 
-export type RichgoResponse = {
+export type IPACResponse = {
   url: string;
   fetchedAt: string;
   data: unknown;
@@ -68,7 +68,7 @@ export type ConsensusPick = {
   sourceHits: string[];
 };
 
-export type ConsensusResult = RichgoResponse & {
+export type ConsensusResult = IPACResponse & {
   data: {
     market: string;
     riskProfile: RiskProfile;
@@ -91,7 +91,7 @@ export type PortfolioPosition = {
   risks: string[];
 };
 
-export type PortfolioResult = RichgoResponse & {
+export type PortfolioResult = IPACResponse & {
   data: {
     budget: number;
     invested: number;
@@ -114,219 +114,219 @@ export const serviceCatalog = {
   site: SITE_URL,
   migratedFrom: LEGACY_BASE_URL,
   update:
-    "Already installed? In the clone run `npm run update`, then restart the MCP client. Cursor config can also use npx github:reallygood83/rfmcp so a restart picks up the latest commit.",
+    "Already installed? In the clone run `npm run update`, then restart the MCP client. Cursor config can also use npx github:reallygood83/ipac-mcp so a restart picks up the latest commit.",
   disclaimer:
-    "Bulliza (formerly Richgo Finance) data is informational only and is not investment advice. Final investment decisions and responsibility belong to the user.",
+    "IPAC data is informational only and is not investment advice. Final investment decisions and responsibility belong to the user.",
   publicServices: [
     {
       service: "stock_search",
       endpoint: "/api/stocks/search",
-      tool: "richgo_search_stock",
+      tool: "ipac_search_stock",
       notes: "Search by Korean stock name or Korean stock code. Some English aliases may not match.",
     },
     {
       service: "stock_detail",
       endpoint: "/api/stocks/{ticker}",
-      tool: "richgo_get_stock_detail",
+      tool: "ipac_get_stock_detail",
       notes: "Returns valuation, price, market cap, cash flow, safety, percentiles, and related data when public.",
     },
     {
       service: "stock_analysis",
       endpoint: "/api/stocks/search + /api/stocks/{ticker}",
-      tool: "richgo_analyze_stock",
+      tool: "ipac_analyze_stock",
       notes: "Convenience workflow that resolves a query to a ticker and summarizes the detail payload.",
     },
     {
       service: "scores",
       endpoint: "/api/scores",
-      tool: "richgo_get_scores",
+      tool: "ipac_get_scores",
       notes: "Ranking/screener score table with filters such as market, sort, tier, period, and limit.",
     },
     {
       service: "undervalued",
       endpoint: "/api/undervalued",
-      tool: "richgo_get_undervalued",
+      tool: "ipac_get_undervalued",
       notes: "Modes: total, ttm, gap, composite, analyst, risky.",
     },
     {
       service: "rankings",
       endpoint: "/api/rankings/momentum + /api/rankings/yield-premium + /api/flow/ranking",
-      tool: "richgo_get_rankings",
+      tool: "ipac_get_rankings",
       notes:
-        "Bulliza 주식 랭킹. Views: momentum (price/mcap/volume), yield_premium (PER/PBR vs KR10Y), flow (foreign/institution/individual net buy). Replaces the retired /api/rankings/ai endpoint.",
+        "IPAC 주식 랭킹. Views: momentum (price/mcap/volume), yield_premium (PER/PBR vs KR10Y), flow (foreign/institution/individual net buy). Replaces the retired /api/rankings/ai endpoint.",
     },
     {
       service: "ai_rankings_compat",
       endpoint: "/api/rankings/momentum",
-      tool: "richgo_get_ai_rankings",
+      tool: "ipac_get_ai_rankings",
       notes: "Compatibility wrapper. The old AI ranking tab is gone; this now returns KR momentum rankings.",
     },
     {
       service: "curation",
       endpoint: "/api/undervalued or /api/breakout",
-      tool: "richgo_get_curation",
+      tool: "ipac_get_curation",
       notes:
         "The old /api/screener/curation/{key} endpoint is gone. 투자 종목 발굴 is now a PRO page. This tool maps the old keys onto public undervalued/breakout screens.",
     },
     {
       service: "breakout",
       endpoint: "/api/breakout",
-      tool: "richgo_get_breakout",
+      tool: "ipac_get_breakout",
       notes: "Special signal/breakout API. Some type values can return empty result sets.",
     },
     {
       service: "exports_overview",
       endpoint: "/api/exports/overview",
-      tool: "richgo_get_exports_overview",
+      tool: "ipac_get_exports_overview",
       notes:
         "Korea export overview: monthly export/import/trade balance history, FX snapshot, sector-to-ticker mappings, and export/employment momentum quadrants.",
     },
     {
       service: "exports_nations",
       endpoint: "/api/exports/nations",
-      tool: "richgo_get_exports_nations",
+      tool: "ipac_get_exports_nations",
       notes: "Top country export/import series and current trade balances.",
     },
     {
       service: "exports_region_ranking",
       endpoint: "/api/exports/region-ranking",
-      tool: "richgo_get_exports_region_ranking",
+      tool: "ipac_get_exports_region_ranking",
       notes: "Regional export rankings and change rates used by the Korea export data section.",
     },
     {
       service: "market_ticker",
       endpoint: "/api/market/ticker",
-      tool: "richgo_get_market_ticker",
+      tool: "ipac_get_market_ticker",
       notes:
         "Headline market ticker values such as KOSPI, KOSDAQ, USD/KRW, WTI, and US indices. Adds freshness metadata so stale Korean index dates are not mistaken for current market levels.",
     },
     {
       service: "market_score_history",
       endpoint: "/api/market/{market}/score-history",
-      tool: "richgo_get_market_score_history",
+      tool: "ipac_get_market_score_history",
       notes: "Market environment score time series for markets such as kospi and kosdaq.",
     },
     {
       service: "market_investor_trend",
       endpoint: "/api/market/{market}/investor-trend",
-      tool: "richgo_get_market_investor_trend",
+      tool: "ipac_get_market_investor_trend",
       notes: "Investor flow trend by foreign, institution, financial investment, pension, trust, and individual groups.",
     },
     {
       service: "market_valuation_history",
       endpoint: "/api/market/{market}/valuation-history",
-      tool: "richgo_get_market_valuation_history",
+      tool: "ipac_get_market_valuation_history",
       notes: "Market valuation history such as PER and PBR by frequency and valuation mode.",
     },
     {
       service: "market_seasonality",
       endpoint: "/api/market/seasonality",
-      tool: "richgo_get_market_seasonality",
+      tool: "ipac_get_market_seasonality",
       notes: "Seasonality distribution and current-year trajectory for a selected market and reference date.",
     },
     {
       service: "market_global_compare",
       endpoint: "/api/market/global-compare",
-      tool: "richgo_get_market_global_compare",
+      tool: "ipac_get_market_global_compare",
       notes: "Global market comparison trajectories used by the refreshed market dashboard.",
     },
     {
       service: "market_dashboard",
       endpoint: "/api/market/ticker + /api/market/*",
-      tool: "richgo_get_market_dashboard",
+      tool: "ipac_get_market_dashboard",
       notes:
-        "Convenience bundle for the refreshed Richgo start/market page: ticker, score history, investor trend, valuation history, seasonality, and global comparison. The ticker section includes freshness metadata.",
+        "Convenience bundle for the refreshed IPAC start/market page: ticker, score history, investor trend, valuation history, seasonality, and global comparison. The ticker section includes freshness metadata.",
     },
     {
       service: "market_api",
       endpoint: "/api/market/{path}",
-      tool: "richgo_get_market_api",
+      tool: "ipac_get_market_api",
       notes: "Generic wrapper for discovered public market endpoints not yet promoted to a first-class tool.",
     },
     {
       service: "raw_public_api",
       endpoint: "/api/{path}",
-      tool: "richgo_get_public_api",
-      notes: "Constrained generic GET wrapper for public Richgo API paths not yet promoted to a first-class tool.",
+      tool: "ipac_get_public_api",
+      notes: "Constrained generic GET wrapper for public IPAC API paths not yet promoted to a first-class tool.",
     },
     {
       service: "signals",
       endpoint: "/api/exports/alerts + /api/signals",
-      tool: "richgo_get_signals",
+      tool: "ipac_get_signals",
       notes:
         "Export/company alerts with a freshness contract: asOf, ageDays, freshnessStatus, and stale warnings. Optionally bundles market signals (turnaround, volume spike, gap change).",
     },
     {
       service: "daily_brief",
       endpoint: "/api/market/live-* + /api/lab/* + /api/macro/* + /api/market/econ-calendar",
-      tool: "richgo_get_daily_brief",
+      tool: "ipac_get_daily_brief",
       notes:
         "One-call home briefing: live indices, AI market issues, combined market score, fear/greed, pension trades, smart money, economic calendar, export alerts, optional watchlist. Per-section ok/error so partial failures are visible.",
     },
     {
       service: "fear_greed",
       endpoint: "/api/macro/fear-greed-history",
-      tool: "richgo_get_fear_greed",
+      tool: "ipac_get_fear_greed",
       notes: "Market fear-greed score history with latest zone classification (extreme_fear..extreme_greed).",
     },
     {
       service: "economic_calendar",
       endpoint: "/api/market/econ-calendar",
-      tool: "richgo_get_economic_calendar",
+      tool: "ipac_get_economic_calendar",
       notes: "Economic event calendar filtered by date window, importance, and country.",
     },
     {
       service: "pension_trades",
       endpoint: "/api/lab/pension-tracker",
-      tool: "richgo_get_pension_trades",
+      tool: "ipac_get_pension_trades",
       notes: "국민연금 등 연기금 순매수/순매도 상위 종목과 섹터 이동.",
     },
     {
       service: "smart_money",
       endpoint: "/api/lab/smart-money",
-      tool: "richgo_get_smart_money",
+      tool: "ipac_get_smart_money",
       notes: "외국인/기관 동반 순매수(스마트머니) 상위 종목.",
     },
     {
       service: "sector_cycle",
       endpoint: "/api/sector-cycle/phases + /api/sector-cycle/signals",
-      tool: "richgo_get_sector_cycle",
+      tool: "ipac_get_sector_cycle",
       notes: "Sector cycle phases (반도체 등 11개 섹터) with optional per-sector signal detail.",
     },
     {
       service: "investment_map",
       endpoint: "/api/lab/rankings-board",
-      tool: "richgo_get_investment_map",
+      tool: "ipac_get_investment_map",
       notes: "Sector-aggregated valuation/gap map built from the public rankings board (no dedicated map API exists).",
     },
     {
       service: "compare_stocks",
       endpoint: "/api/stocks/search + /api/stocks/{ticker}",
-      tool: "richgo_compare_stocks",
+      tool: "ipac_compare_stocks",
       notes: "Side-by-side comparison of 2-6 stocks across price, valuation, profitability, and gap metrics.",
     },
     {
       service: "surface_audit",
       endpoint: "public pages + key APIs",
-      tool: "richgo_audit_surface",
+      tool: "ipac_audit_surface",
       notes: "Monitors public page redirects/emptiness and API staleness (e.g. /flow, /help, export alerts age).",
     },
     {
       service: "consensus_picks",
       endpoint: "/api/scores + /api/undervalued + /api/rankings/momentum + /api/flow/ranking",
-      tool: "richgo_get_consensus_picks",
-      notes: "Synthesizes repeated Richgo signals into a single ranked list with plain-Korean reasons and risks.",
+      tool: "ipac_get_consensus_picks",
+      notes: "Synthesizes repeated IPAC signals into a single ranked list with plain-Korean reasons and risks.",
     },
     {
       service: "portfolio_builder",
       endpoint: "/api/scores + /api/undervalued + /api/rankings/momentum + /api/flow/ranking",
-      tool: "richgo_build_portfolio",
+      tool: "ipac_build_portfolio",
       notes: "Builds an integer-share portfolio for a user budget, risk profile, and position constraints.",
     },
     {
       service: "obsidian_note_export",
       endpoint: "local filesystem only",
-      tool: "richgo_save_obsidian_report",
+      tool: "ipac_save_obsidian_report",
       notes:
         "Saves a generated report only when vaultPath or RICHGO_OBSIDIAN_VAULT_PATH is provided. No personal vault path is hardcoded.",
     },
@@ -334,7 +334,7 @@ export const serviceCatalog = {
   optionalAuth: {
     env: ["RICHGO_COOKIE", "RICHGO_COOKIE_FILE"],
     notes:
-      "For your own logged-in Bulliza session, set RICHGO_COOKIE to a Cookie header or RICHGO_COOKIE_FILE to an Aside-style JSON export. Do not commit cookie files. This server does not bypass authentication.",
+      "For your own logged-in IPAC session, set RICHGO_COOKIE to a Cookie header or RICHGO_COOKIE_FILE to an Aside-style JSON export. Do not commit cookie files. This server does not bypass authentication.",
   },
 };
 
@@ -459,7 +459,7 @@ export function getAuthStatus() {
   }
 }
 
-export async function richgoGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<RichgoResponse> {
+export async function richgoGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<IPACResponse> {
   const url = toUrl(path, params);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
@@ -480,7 +480,7 @@ export async function richgoGet(path: string, params?: Record<string, string | n
       : await response.text();
 
     if (!response.ok) {
-      throw new Error(`Richgo request failed: ${response.status} ${response.statusText} ${JSON.stringify(body).slice(0, 500)}`);
+      throw new Error(`IPAC request failed: ${response.status} ${response.statusText} ${JSON.stringify(body).slice(0, 500)}`);
     }
 
     return {
@@ -544,7 +544,7 @@ export function isoDate(value: unknown) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
 }
 
-export function annotateMarketTickerFreshness(response: RichgoResponse, now = new Date()): RichgoResponse {
+export function annotateMarketTickerFreshness(response: IPACResponse, now = new Date()): IPACResponse {
   if (!isRecord(response.data)) return response;
 
   const items = Array.isArray(response.data.items) ? response.data.items.filter(isRecord) : [];
@@ -658,12 +658,12 @@ export function buildFreshness(source: string, asOf: string | undefined, now = n
   return { source, asOf, fetchedAt, ageDays, freshnessStatus, warnings };
 }
 
-export function annotateFreshness(response: RichgoResponse, asOfOverride?: string): RichgoResponse & { freshness: Freshness } {
+export function annotateFreshness(response: IPACResponse, asOfOverride?: string): IPACResponse & { freshness: Freshness } {
   const asOf = asOfOverride ?? findAsOf(response.data);
   return { ...response, freshness: buildFreshness(response.url, asOf) };
 }
 
-export async function searchStock(query: string, limit = 8): Promise<RichgoResponse> {
+export async function searchStock(query: string, limit = 8): Promise<IPACResponse> {
   const response = await richgoGet("/api/stocks/search", { q: query, limit });
   const data = response.data as Record<string, any>;
   if (!isRecord(data) || !Array.isArray(data.data)) return response;
@@ -677,7 +677,7 @@ export async function searchStock(query: string, limit = 8): Promise<RichgoRespo
       data: reordered,
       reordered: changed,
       reorderNote: changed
-        ? "This MCP re-ranked Bulliza search results so exact-name matches and six-digit main listings come first."
+        ? "This MCP re-ranked IPAC search results so exact-name matches and six-digit main listings come first."
         : undefined,
     },
   };
@@ -716,7 +716,7 @@ export async function resolveTicker(query: string): Promise<{ ticker: string; ca
     ? ((search.data as { data: StockSearchResult[] }).data)
     : [];
   if (candidates.length === 0) {
-    throw new Error(`No Bulliza stock search result for "${query}". Try a six-digit ticker code.`);
+    throw new Error(`No IPAC stock search result for "${query}". Try a six-digit ticker code.`);
   }
   const picked = pickSearchCandidate(normalized, candidates);
   return { ticker: picked.code, candidates, source: picked.source };
@@ -732,10 +732,10 @@ function pickSearchCandidate(query: string, candidates: StockSearchResult[]): St
   );
   if (sixDigitMain) return { ...sixDigitMain, source: "six_digit_main" };
 
-  return { ...candidates[0], source: "richgo_search" };
+  return { ...candidates[0], source: "ipac_search" };
 }
 
-export async function getStockDetail(ticker: string): Promise<RichgoResponse> {
+export async function getStockDetail(ticker: string): Promise<IPACResponse> {
   return richgoGet(`/api/stocks/${encodeURIComponent(ticker)}`);
 }
 
@@ -784,7 +784,7 @@ export function publicApi(path: string, params?: Record<string, string | number 
   return richgoGet(cleanApiPath(path), params);
 }
 
-function arrayFromPayload(response: RichgoResponse): ScreenRow[] {
+function arrayFromPayload(response: IPACResponse): ScreenRow[] {
   const data = response.data as Record<string, any>;
   if (Array.isArray(data)) return data;
   if (Array.isArray(data.data)) return data.data;
@@ -844,7 +844,7 @@ function sortConsensus(a: ConsensusPick, b: ConsensusPick) {
   return (b.ai?.totalScore ?? 0) - (a.ai?.totalScore ?? 0);
 }
 
-export async function softGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<RichgoResponse> {
+export async function softGet(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<IPACResponse> {
   try {
     return await richgoGet(path, params);
   } catch (error) {
@@ -960,7 +960,7 @@ export async function getCurationCompat(key: string) {
     data: {
       replacedEndpoint: `/api/screener/curation/${key}`,
       publicFallback: mapped.endpoint === "breakout" ? "/api/breakout" : `/api/undervalued?mode=${mapped.mode}`,
-      note: "Bulliza 투자 종목 발굴(/screener) is now PRO and the old curation API is gone. This result is the closest public screen.",
+      note: "IPAC 투자 종목 발굴(/screener) is now PRO and the old curation API is gone. This result is the closest public screen.",
       key,
       mappedLabel: mapped.label,
       payload: payload.data,
@@ -1104,7 +1104,7 @@ export async function getConsensusPicks({
     if ((numberOrUndefined(row.confidence) ?? 0) >= 78) pick.consensusScore += 4;
   });
 
-  const addUndervalued = (response: RichgoResponse, label: string, baseBoost: number) => {
+  const addUndervalued = (response: IPACResponse, label: string, baseBoost: number) => {
     arrayFromPayload(response).forEach((row, index) => {
       const pick = ensurePick(row);
       if (!pick) return;
@@ -1135,7 +1135,7 @@ export async function getConsensusPicks({
       totalScore: numberOrUndefined(row.primaryValue),
     };
     pick.consensusScore += rankBoost(index + 1, 100, 22);
-    addUnique(pick.reasons, [`불리자 모멘텀 랭킹 ${index + 1}위`]);
+    addUnique(pick.reasons, [`IPAC 모멘텀 랭킹 ${index + 1}위`]);
   });
 
   arrayFromPayload(flow).forEach((row, index) => {
@@ -1227,7 +1227,7 @@ export async function buildPortfolio({
     includePreferred,
   });
   const candidates = consensus.data.picks.filter((pick) => typeof pick.price === "number" && pick.price > 0);
-  if (candidates.length === 0) throw new Error("No candidates with valid prices were returned by Richgo.");
+  if (candidates.length === 0) throw new Error("No candidates with valid prices were returned by IPAC.");
 
   const selected = candidates.slice(0, maxStocks);
   const targetWeights = allocateTargetWeights(selected, riskProfile, resolvedMaxPositionPct);
@@ -1301,12 +1301,12 @@ export async function buildPortfolio({
       watchlist: candidates.slice(maxStocks, maxStocks + 5),
       strategy: [
         "정수 주 단위로 예산에 맞춘 참고 포트폴리오입니다.",
-        "초기 진입은 50~60%만 집행하고, 리치고 신호가 유지될 때 나머지를 분할 매수하는 방식을 권장합니다.",
+        "초기 진입은 50~60%만 집행하고, IPAC 신호가 유지될 때 나머지를 분할 매수하는 방식을 권장합니다.",
         "한 종목의 실제 비중이 제한선을 넘으면 신규 매수를 보류하고 다음 후보를 검토하세요.",
       ],
       caveats: [
-        "리치고 데이터는 참고용이며 투자 조언이 아닙니다.",
-        "일부 지표는 Richgo 화면의 사유 문구에만 포함되고 원천 필드는 비어 있을 수 있습니다.",
+        "IPAC 데이터는 참고용이며 투자 조언이 아닙니다.",
+        "일부 지표는 IPAC 화면의 사유 문구에만 포함되고 원천 필드는 비어 있을 수 있습니다.",
         "실제 매수 전 현재 호가, 거래량, 최근 공시, 실적 발표 일정을 별도로 확인하세요.",
       ],
     },
@@ -1317,22 +1317,22 @@ function sanitizeFilename(value: string) {
   return value.replace(/[\\/:*?"<>|]/g, "_").replace(/\s+/g, " ").trim();
 }
 
-export function portfolioToMarkdown(portfolio: PortfolioResult, title = "리치고 파이낸스 포트폴리오") {
+export function portfolioToMarkdown(portfolio: PortfolioResult, title = "IPAC 포트폴리오") {
   const lines = [
     "---",
     `title: "${title.replace(/"/g, '\\"')}"`,
     `created: ${new Date().toISOString().slice(0, 10)}`,
-    "source: Richgo Finance MCP",
+    "source: IPAC MCP",
     "status: reference",
     "tags:",
     "  - 투자분석",
-    "  - 리치고",
+    "  - IPAC",
     "  - 포트폴리오",
     "---",
     "",
     `# ${title}`,
     "",
-    `> 기준 데이터: Richgo Finance MCP, ${new Date().toISOString().slice(0, 10)} 조회`,
+    `> 기준 데이터: IPAC MCP, ${new Date().toISOString().slice(0, 10)} 조회`,
     "> 성격: 참고용 투자 리서치. 실제 매수/매도 추천이 아닙니다.",
     "",
     "## 요약",
@@ -1358,7 +1358,7 @@ export function portfolioToMarkdown(portfolio: PortfolioResult, title = "리치�
       "",
       `- 기준가: ${position.price.toLocaleString("ko-KR")}원`,
       `- 수량/비중: ${position.shares}주, ${position.weightPct}%`,
-      `- 핵심 근거: ${position.reasons.length > 0 ? position.reasons.join("; ") : "리치고 복수 화면에서 상위권 신호 확인"}`,
+      `- 핵심 근거: ${position.reasons.length > 0 ? position.reasons.join("; ") : "IPAC 복수 화면에서 상위권 신호 확인"}`,
       `- 주의점: ${position.risks.join("; ")}`,
       "",
     ]),
@@ -1377,7 +1377,7 @@ export async function savePortfolioReport({
   portfolio,
   vaultPath,
   noteDir = DEFAULT_OBSIDIAN_SUBDIR,
-  title = "리치고 파이낸스 포트폴리오",
+  title = "IPAC 포트폴리오",
 }: {
   portfolio: PortfolioResult;
   vaultPath?: string;
