@@ -10,3 +10,5 @@ secrets/
 *cookies*
 !*mcp.example.json
 !commands/**
+build/
+*.mcpb

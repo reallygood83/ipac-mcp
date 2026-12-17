@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "./env.js";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -38,10 +39,11 @@ import {
 import { auditSurface, getDailyBrief } from "./brief.js";
 import { ECOS_PRESETS, getEcosIndicator, getEcosKeyStatistics, getEcosSeries, listEcosItems, listEcosTables } from "./ecos.js";
 import { Gateway } from "./gateway.js";
+import { runSetup } from "./setup.js";
 
 const server = new McpServer(
   {
-    name: "richgo-finance-mcp",
+    name: "ipac-mcp",
     version: MCP_VERSION,
   },
   {
@@ -985,6 +987,15 @@ server.registerTool(
 );
 
 async function main() {
+  const command = process.argv[2];
+  if (command === "--version" || command === "-v") {
+    console.log(MCP_VERSION);
+    return;
+  }
+  if (command === "setup") {
+    process.exitCode = await runSetup();
+    return;
+  }
   // Give already-cached upstreams a moment so their tools are in the first
   // tools/list; slower ones (first uvx download) arrive via list_changed.
   await gateway.start(Number(process.env.RFMCP_STARTUP_WAIT_MS ?? 8000));

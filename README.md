@@ -13,6 +13,24 @@ ranking, undervaluation, market dashboard, and Korea export-data screens.
 > This project only calls public Bulliza endpoints by default. It does
 > not bypass authentication or scrape private account data.
 
+## 빠른 설치
+
+**수강생은 [docs/STUDENT_GUIDE.md](docs/STUDENT_GUIDE.md)만 보면 됩니다.**
+
+- **Claude Desktop:** [Releases](https://github.com/reallygood83/ipac-mcp/releases)에서 `ipac-mcp-<버전>.mcpb`를 내려받아 더블클릭 → 설정 화면에서 API 키 입력. 끝.
+- **Claude Code:** `claude mcp add ipac --env DART_API_KEY=... -- npx -y ipac-mcp`
+
+### 배포하는 방법 (관리자용)
+
+태그 하나로 모든 채널에 동시에 배포됩니다 (`.github/workflows/release.yml`).
+
+1. `package.json`과 `manifest.json`의 `version`을 같은 값으로 올립니다.
+2. `git tag v1.3.0 && git push origin v1.3.0`
+3. GitHub Actions가 테스트 → Claude Desktop 확장(`.mcpb`)을 GitHub Release에 첨부 → npm 배포까지 합니다.
+   npm 배포는 저장소 Secrets에 `NPM_TOKEN`이 있을 때만 실행됩니다.
+
+로컬에서 확장 파일만 만들려면 `npm run pack:mcpb` → `build/ipac-mcp.mcpb`.
+
 > **저장소 이름이 `rfmcp`에서 `ipac-mcp`로 바뀌었습니다.** GitHub가 옛 주소를
 > 새 주소로 자동 연결하므로 기존 설정(`github:reallygood83/rfmcp`)도 계속 동작하지만,
 > 새 주소로 바꿔 두기를 권합니다. 환경변수 이름(`RFMCP_*`)과 MCP 서버 이름
@@ -85,7 +103,7 @@ ipac-mcp 하나만 등록하면 아래 MCP 서버들이 함께 붙습니다. ipa
 | `ecos_` | 한국은행 기준금리·환율·물가·100대 지표 | 이 저장소에 직접 구현 | `ECOS_API_KEY` |
 
 - **키가 있는 소스만 켜집니다.** 키 없이 설치해도 불리자, KRX, HOLD!는 바로 동작합니다.
-- **[uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요합니다.** dart/krx/kis/us는 Python MCP라서 `uvx`로 실행됩니다. 처음 한 번은 패키지를 내려받느라 30초~1분 걸리고, 그동안 도구가 차례로 나타납니다.
+- **따로 설치할 것이 없습니다.** dart/krx/kis/us는 Python MCP라서 uv로 실행되는데, uv가 없으면 처음 실행할 때 공식 uv(버전 고정, SHA-256 확인)를 자동으로 내려받습니다. 처음 한 번은 1~2분 걸리고, 그동안 도구가 차례로 나타납니다. `npx -y ipac-mcp setup`을 미리 실행하면 첫 대화가 빨라집니다.
 - **키는 그 키를 쓰는 서버에만 전달됩니다.** 예를 들어 KIS 시크릿은 kstock-mcp에만 가고 pykrx에는 가지 않습니다.
 - HOLD!는 원격 서버라 질문한 종목·보유자 이름이 whohold.com으로 전송됩니다. 원치 않으면 `RFMCP_DISABLE=hold`.
 - 무엇이 연결됐는지는 `이 MCP 데이터 소스 상태 보여줘`라고 물으면 `rf_sources_status`가 알려 줍니다.

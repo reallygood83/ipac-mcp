@@ -17,6 +17,7 @@ import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotoc
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { z } from "zod";
 import { MCP_VERSION } from "./richgo.js";
+import { resolveUvx } from "./uv.js";
 
 export type UpstreamTransport =
   | { type: "stdio"; command: string; args: string[] }
@@ -285,7 +286,7 @@ function friendlyError(error: unknown, spec: UpstreamSpec) {
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined;
   if (cause && !message.includes(cause)) message = `${message} (${cause})`;
   if (spec.transport.type === "stdio" && /ENOENT/.test(message)) {
-    return `'${spec.transport.command}' 명령을 찾을 수 없습니다. uv를 설치하세요: https://docs.astral.sh/uv/getting-started/installation/`;
+    return `'${spec.transport.command}' 명령을 찾을 수 없습니다. ipac-mcp setup을 실행하거나 uv를 설치하세요: https://docs.astral.sh/uv/getting-started/installation/`;
   }
   return message;
 }
@@ -349,8 +350,11 @@ export class Gateway {
     const client = new Client({ name: "richgo-finance-mcp-gateway", version: MCP_VERSION });
     try {
       if (spec.transport.type === "stdio") {
+        // "uvx" is resolved (and installed if missing) so students need no separate setup.
+        const command =
+          spec.transport.command === "uvx" ? await resolveUvx(this.env) : spec.transport.command;
         const transport = new StdioClientTransport({
-          command: spec.transport.command,
+          command,
           args: spec.transport.args,
           env: childEnv(spec, this.env),
           stderr: "pipe",
